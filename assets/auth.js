@@ -3,6 +3,7 @@
   var OM = window.OM = { enabled: false, state: 'off', user: null, profile: null };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
   OM.esc = esc;
+  OM.gradeKey = { 'Espada': 'g1', 'Privaron Espada': 'g2', 'Fraccion Principal': 'g3', 'Fraccion': 'g4', 'Menor confirmé': 'g5', 'Menor': 'g6', 'Arrancar': 'g7' };
   OM.roleOrder = ['membre', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention', 'admin'];
   OM.roleLabel = { membre: 'Membre', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Administrateur' };
   var lib = window.supabase;
@@ -86,13 +87,15 @@
     var b = d.createElement('button'); b.type = 'button'; b.id = 'abtn'; b.className = 'abtn'; box.appendChild(b);
     var st = OM.state, p = OM.profile || {};
     if (st === 'approved') {
-      b.innerHTML = '<span class="adot"></span><span class="aname">' + esc(p.rp_name) + '</span>';
+      var gk = OM.gradeKey[p.grade || 'Arrancar'] || 'g7';
+      b.innerHTML = '<span class="adot ' + gk + '"></span><span class="aname">' + esc(p.rp_name) + '</span>';
+      b.title = (p.grade || 'Arrancar') + ' · ' + (OM.roleLabel[p.role] || '');
       b.setAttribute('aria-haspopup', 'true');
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         if (menu) { closeMenu(); return; }
         menu = d.createElement('div'); menu.className = 'amenu';
-        menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span>' + esc(OM.roleLabel[p.role] || '') + '</span></div>' +
+        menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span class="amg"><i class="gpast ' + gk + '">' + esc(p.grade || 'Arrancar') + '</i>' + (p.role && p.role !== 'membre' ? '<em>' + esc(OM.roleLabel[p.role] || '') + '</em>' : '') + '</span></div>' +
           '<a href="profil.html">Mon profil</a>' + (OM.isResp() ? '<a href="admin.html">Administration' + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
         box.appendChild(menu); menu.querySelector('#am-lo').addEventListener('click', OM.logout);
       });

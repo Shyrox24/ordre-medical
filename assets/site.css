@@ -385,3 +385,6 @@ html.om-lock body{background:#110D0C}
 .pform{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0}.pform label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut);min-width:0}.pform select{padding:10px 12px;min-width:220px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:15px}
 .rst{padding:3px 11px;border-radius:99px;font:600 12.5px system-ui,sans-serif}.rst.w{background:rgba(201,162,75,.2);color:#8A6A1E}.rst.ok{background:rgba(46,125,87,.16);color:#2E7D57}.rst.no{background:rgba(192,57,43,.15);color:#B03A2E}
 [data-theme=dark] .rst.w{color:#E3C070}[data-theme=dark] .rst.ok{color:#7FD1A2}[data-theme=dark] .rst.no{color:#F0958A}
+.adot{background:var(--gc,#58c27d);box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.adot.w{background:#e0b04a}.adot.r{background:#e06666}
+.amg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.amg i{font-style:normal}.amg em{font-style:normal;font-size:13px;color:var(--mut)}
