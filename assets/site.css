@@ -375,3 +375,13 @@ html.om-lock body{background:#110D0C}
 .okc{display:inline-block;margin-left:4px;padding:2px 9px;border-radius:99px;background:rgba(46,125,87,.16);color:#2E7D57;font:600 12.5px system-ui,sans-serif}
 .saved{flex:1 1 100%;padding:9px 12px;border-radius:8px;background:rgba(46,125,87,.13);border:1px solid rgba(46,125,87,.45);color:#256B49;font-size:14px}
 [data-theme=dark] .okc{color:#7FD1A2;background:rgba(127,209,162,.14)}[data-theme=dark] .saved{color:#8FD9AE;background:rgba(127,209,162,.1);border-color:rgba(127,209,162,.4)}
+/* pastilles par grade */
+.g1{--gc:#7A1F1F;--gt:#fff}.g2{--gc:#C0392B;--gt:#fff}.g3{--gc:#C2571A;--gt:#fff}.g4{--gc:#C9A24B;--gt:#1A1208}.g5{--gc:#23707E;--gt:#fff}.g6{--gc:#5B6B8C;--gt:#fff}.g7{--gc:#6F675F;--gt:#fff}
+.gpast{align-self:flex-start;padding:3px 11px;border-radius:99px;background:var(--gc);color:var(--gt);font:600 12.5px system-ui,sans-serif;letter-spacing:.02em}
+.ptag::before{display:none}.ptag{gap:0}
+.rpast{background:transparent;color:var(--ink);border:1px solid var(--line);line-height:1.3;border-radius:12px;padding:3px 10px;font:500 12.5px system-ui,sans-serif;align-self:flex-start}
+.pcard{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0 8px}
+.prow{display:flex;flex-direction:column;gap:4px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;border-top:3px solid #A02D2D;min-width:0;overflow-wrap:anywhere}.prow span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}.prow b{font-family:Georgia,serif;font-weight:400;font-size:18px;color:var(--hc)}
+.pform{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0}.pform label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut);min-width:0}.pform select{padding:10px 12px;min-width:220px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:15px}
+.rst{padding:3px 11px;border-radius:99px;font:600 12.5px system-ui,sans-serif}.rst.w{background:rgba(201,162,75,.2);color:#8A6A1E}.rst.ok{background:rgba(46,125,87,.16);color:#2E7D57}.rst.no{background:rgba(192,57,43,.15);color:#B03A2E}
+[data-theme=dark] .rst.w{color:#E3C070}[data-theme=dark] .rst.ok{color:#7FD1A2}[data-theme=dark] .rst.no{color:#F0958A}

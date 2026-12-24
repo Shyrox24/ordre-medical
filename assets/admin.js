@@ -3,7 +3,7 @@
   var GRADES = ['Espada', 'Privaron Espada', 'Fraccion Principal', 'Fraccion', 'Menor confirmé', 'Menor', 'Arrancar'];
   var POLES = ['Pôle clinique', 'Pôle psychologique', 'Pôle pharmaceutique', 'Pôle spirituel', 'Pôle d’intervention'];
   if (!root) return;
-  var OM = window.OM, tab = 'req', DATA = { prof: [], rec: [], log: [] }, msgT = 0, saved = {};
+  var OM = window.OM, tab = 'req', DATA = { prof: [], rec: [], log: [], req: [] }, msgT = 0, saved = {};
   function esc(s) { return OM.esc(s); }
   function fr(s) { try { return new Date(s).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
   function say(t, bad) { var m = $('adm-flash'); if (!m) return; m.textContent = t; m.className = 'adm-flash ' + (bad ? 'bad' : 'ok'); clearTimeout(msgT); msgT = setTimeout(function () { m.textContent = ''; m.className = 'adm-flash'; }, 4000); }
@@ -11,21 +11,36 @@
   if (!OM || !OM.enabled) return deny('Administration indisponible', 'La connexion n’est pas encore activée sur ce site.');
   OM.ready.then(function () {
     if (OM.state === 'out') { deny('Administration', 'Connecte-toi pour accéder à cette page.'); var b = d.createElement('button'); b.className = 'btn'; b.textContent = 'Se connecter avec Discord'; b.onclick = OM.openLogin; root.querySelector('.gate').appendChild(b); return; }
-    if (!OM.isResp()) return deny('Accès réservé', 'Cette page est réservée aux responsables et à l’administrateur de l’Ordre Médical.');
+    if (!OM.isResp()) return deny('Accès réservé', 'Cette page est réservée à l’administrateur et au responsable du Pôle pharmaceutique.');
     if (!OM.isAdmin()) tab = 'rec';
     load();
   });
   function load() {
     var sb = OM.sb, jobs = [sb.from('recipes').select('*').order('created_at', { ascending: false })];
-    if (OM.isAdmin()) { jobs.push(sb.from('profiles').select('*').order('created_at', { ascending: false })); jobs.push(sb.from('access_log').select('*').order('at', { ascending: false }).limit(200)); }
+    if (OM.isAdmin()) { jobs.push(sb.from('profiles').select('*').order('created_at', { ascending: false })); jobs.push(sb.from('access_log').select('*').order('at', { ascending: false }).limit(200)); jobs.push(sb.from('requests').select('*').order('created_at', { ascending: false })); }
     return Promise.all(jobs).then(function (r) {
-      DATA.rec = (r[0] && r[0].data) || []; DATA.prof = (r[1] && r[1].data) || []; DATA.log = (r[2] && r[2].data) || [];
+      DATA.rec = (r[0] && r[0].data) || []; DATA.prof = (r[1] && r[1].data) || []; DATA.log = (r[2] && r[2].data) || []; DATA.req = (r[3] && r[3].data) || [];
       draw();
     });
   }
   function run(p, ok, id) { return p.then(function (r) { if (r && r.error) { say('Action impossible. Réessaie dans un instant.', true); return; } if (id) saved[id] = 1; return load().then(function () { say(ok); }); }); }
+  var RESP = ['resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention'];
+  function applyReq(id) {
+    var rq = DATA.req.filter(function (x) { return String(x.id) === String(id); })[0];
+    var p = rq && DATA.prof.filter(function (x) { return x.id === rq.user_id; })[0];
+    if (!rq || !p) { say('Demande introuvable. Recharge la page.', true); return; }
+    var u = {};
+    if (rq.kind === 'grade' && GRADES.indexOf(rq.value) >= 0) u.grade = rq.value;
+    else if (rq.kind === 'pole' && POLES.indexOf(rq.value) >= 0) u.poles = (p.poles || []).filter(function (x) { return x !== rq.value; }).concat(rq.value);
+    else if (rq.kind === 'role' && RESP.indexOf(rq.value) >= 0 && p.role !== 'admin') u.role = rq.value;
+    else { say('Cette demande ne peut pas être appliquée.', true); return; }
+    OM.sb.from('profiles').update(u).eq('id', p.id).then(function (r) {
+      if (r && r.error) { say('Action impossible. Réessaie dans un instant.', true); return; }
+      return run(OM.sb.from('requests').update({ status: 'approved' }).eq('id', rq.id), 'Demande acceptée et appliquée.', p.id);
+    });
+  }
   function tabs() {
-    var pend = DATA.prof.filter(function (x) { return x.status === 'pending'; }).length, prec = DATA.rec.filter(function (x) { return x.status === 'pending'; }).length;
+    var pend = DATA.prof.filter(function (x) { return x.status === 'pending'; }).length + DATA.req.filter(function (x) { return x.status === 'pending'; }).length, prec = DATA.rec.filter(function (x) { return x.status === 'pending'; }).length;
     var T = OM.isAdmin() ? [['req', 'Demandes' + (pend ? ' (' + pend + ')' : '')], ['mem', 'Membres'], ['rec', 'Recettes' + (prec ? ' (' + prec + ')' : '')], ['log', 'Journal']] : [['rec', 'Recettes' + (prec ? ' (' + prec + ')' : '')]];
     return '<div class="atabs" role="tablist">' + T.map(function (t) { return '<button type="button" role="tab" class="atab' + (t[0] === tab ? ' on' : '') + '" data-t="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
   }
@@ -34,7 +49,10 @@
     var h = '', me = OM.user.id;
     if (tab === 'req') {
       var q = DATA.prof.filter(function (x) { return x.status === 'pending'; });
-      h = q.length ? q.map(function (p) { return '<div class="arow"><div>' + who(p) + '</div><div class="aact"><button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Accepter</button><button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Refuser</button></div></div>'; }).join('') : '<p class="empty">Aucune demande en attente.</p>';
+      h = '<h3 class="asub">Demandes d’accès</h3>' + (q.length ? q.map(function (p) { return '<div class="arow"><div>' + who(p) + '</div><div class="aact"><button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Accepter</button><button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Refuser</button></div></div>'; }).join('') : '<p class="empty">Aucune demande d’accès en attente.</p>');
+      var rq = DATA.req.filter(function (x) { return x.status === 'pending'; });
+      var lab = function (x) { return x.kind === 'grade' ? 'le grade <b>' + esc(x.value) + '</b>' : x.kind === 'pole' ? 'à rejoindre le <b>' + esc(x.value) + '</b>' : 'le rôle <b>' + esc(OM.roleLabel[x.value] || x.value) + '</b>'; };
+      h += '<h3 class="asub">Demandes de grade, de pôle ou de rôle</h3>' + (rq.length ? rq.map(function (x) { return '<div class="arow"><div><b>' + esc(x.rp_name || '—') + '</b> demande ' + lab(x) + ' <span class="mut">· ' + fr(x.created_at) + '</span></div><div class="aact"><button class="btn" data-a="qok" data-id="' + x.id + '">Accepter</button><button class="btn alt" data-a="qno" data-id="' + x.id + '">Refuser</button></div></div>'; }).join('') : '<p class="empty">Aucune demande en attente.</p>');
     } else if (tab === 'mem') {
       var m = DATA.prof.filter(function (x) { return x.status !== 'pending'; });
       h = m.length ? m.map(function (p) {
@@ -64,6 +82,8 @@
     var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), sb = OM.sb; b.disabled = true;
     if (a === 'ok') run(sb.from('profiles').update({ status: 'approved' }).eq('id', id), 'Accès accordé.', id);
     else if (a === 'no') run(sb.from('profiles').update({ status: 'refused' }).eq('id', id), 'Accès retiré.', id);
+    else if (a === 'qno') run(sb.from('requests').update({ status: 'refused' }).eq('id', id), 'Demande refusée.');
+    else if (a === 'qok') applyReq(id);
     else if (a === 'rok') run(sb.from('recipes').update({ status: 'approved' }).eq('id', id), 'Recette ajoutée au livre.');
     else if (a === 'rdel') run(sb.from('recipes').delete().eq('id', id), 'Recette supprimée.');
   });

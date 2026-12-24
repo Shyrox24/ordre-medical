@@ -11,7 +11,7 @@
   var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   OM.isMember = function () { return OM.state === 'approved'; };
   OM.isAdmin = function () { return OM.state === 'approved' && OM.profile && OM.profile.role === 'admin'; };
-  OM.isResp = function () { return OM.state === 'approved' && OM.profile && (OM.profile.role === 'admin' || OM.profile.role === 'responsable'); };
+  OM.isResp = function () { return OM.state === 'approved' && OM.profile && (OM.profile.role === 'admin' || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
     return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });
   };
@@ -93,7 +93,7 @@
         if (menu) { closeMenu(); return; }
         menu = d.createElement('div'); menu.className = 'amenu';
         menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span>' + esc(OM.roleLabel[p.role] || '') + '</span></div>' +
-          (OM.isResp() ? '<a href="admin.html">Administration' + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
+          '<a href="profil.html">Mon profil</a>' + (OM.isResp() ? '<a href="admin.html">Administration' + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
         box.appendChild(menu); menu.querySelector('#am-lo').addEventListener('click', OM.logout);
       });
     } else if (st === 'pending') { b.innerHTML = '<span class="adot w"></span><span class="aname">En attente</span>'; b.addEventListener('click', OM.openInfo); }
@@ -107,7 +107,7 @@
   function badges() {
     if (!OM.isResp()) return;
     var jobs = [sb.from('recipes').select('id', { count: 'exact', head: true }).eq('status', 'pending')];
-    if (OM.isAdmin()) jobs.push(sb.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'));
+    if (OM.isAdmin()) { jobs.push(sb.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending')); jobs.push(sb.from('requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')); }
     Promise.all(jobs).then(function (r) {
       pend = 0; r.forEach(function (x) { pend += (x && x.count) || 0; });
       OM.pending = pend;
