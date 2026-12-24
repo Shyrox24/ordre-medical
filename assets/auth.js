@@ -1,0 +1,163 @@
+(function () {
+  var d = document, C = window.OM_CFG || {}, $ = function (i) { return d.getElementById(i); };
+  var OM = window.OM = { enabled: false, state: 'off', user: null, profile: null };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
+  OM.esc = esc;
+  OM.roleOrder = ['membre', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention', 'admin'];
+  OM.roleLabel = { membre: 'Membre', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Administrateur' };
+  var lib = window.supabase;
+  if (!C.url || !C.key || !lib || !lib.createClient) { OM.ready = Promise.resolve(OM); d.documentElement.classList.remove('om-lock'); return; }
+  OM.enabled = true;
+  var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  OM.isMember = function () { return OM.state === 'approved'; };
+  OM.isAdmin = function () { return OM.state === 'approved' && OM.profile && OM.profile.role === 'admin'; };
+  OM.isResp = function () { return OM.state === 'approved' && OM.profile && (OM.profile.role === 'admin' || OM.profile.role === 'responsable'); };
+  OM.login = function () {
+    return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });
+  };
+  OM.logout = function () { return sb.auth.signOut().then(function () { location.reload(); }, function () { location.reload(); }); };
+  function discordName(u) {
+    var m = (u && u.user_metadata) || {}, c = m.custom_claims || {};
+    return c.global_name || m.full_name || m.name || m.user_name || '';
+  }
+  OM.ready = (function () {
+    return sb.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (!s) { OM.state = 'out'; return OM; }
+      OM.user = s.user;
+      return sb.from('profiles').select('*').eq('id', s.user.id).maybeSingle().then(function (p) {
+        if (p.error) { OM.state = 'error'; return OM; }
+        OM.profile = p.data; OM.state = p.data ? p.data.status : 'new';
+        return OM;
+      });
+    }).catch(function () { OM.state = 'error'; return OM; });
+  })();
+
+  /* ---------- fenêtres ---------- */
+  var openMod = null;
+  function modal(html, opts) {
+    closeMod();
+    var o = d.createElement('div'); o.className = 'amod'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+    o.innerHTML = '<div class="amod-box">' + (opts && opts.nox ? '' : '<button type="button" class="amod-x" aria-label="Fermer">×</button>') + html + '</div>';
+    d.body.appendChild(o); openMod = o;
+    var x = o.querySelector('.amod-x'); if (x) x.addEventListener('click', closeMod);
+    o.addEventListener('mousedown', function (e) { if (e.target === o && !(opts && opts.nox)) closeMod(); });
+    var f = o.querySelector('input,button.btn'); if (f) f.focus();
+    return o;
+  }
+  function closeMod() { if (openMod) { openMod.remove(); openMod = null; } }
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMod(); closeMenu(); } });
+
+  OM.openLogin = function () {
+    var o = modal('<h2>Connexion</h2><p>Cette partie est réservée aux membres de l’Ordre Médical. Connecte-toi avec ton compte Discord.</p><div class="acts"><button type="button" class="btn" id="am-go">Se connecter avec Discord</button></div><p class="am-msg" id="am-msg" role="status"></p>');
+    o.querySelector('#am-go').addEventListener('click', function () {
+      this.disabled = true; OM.login().then(function (r) { if (r && r.error) { $('am-msg').textContent = 'La connexion a échoué. Réessaie dans un instant.'; $('am-go').disabled = false; } });
+    });
+  };
+  OM.openName = function () {
+    var o = modal('<h2>Ton nom RP</h2><p>Choisis le nom sous lequel les membres te verront. Ta demande sera ensuite validée par le Privaron Espada.</p><form id="am-f" novalidate><label for="am-n">Nom RP</label><input id="am-n" maxlength="40" autocomplete="off" required><div class="acts"><button type="submit" class="btn">Envoyer ma demande</button></div></form><p class="am-msg" id="am-msg" role="status"></p>', { nox: false });
+    var inp = o.querySelector('#am-n'); inp.value = '';
+    o.querySelector('#am-f').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var n = inp.value.trim(); if (n.length < 2) { $('am-msg').textContent = 'Écris un nom d’au moins 2 lettres.'; return; }
+      var b = o.querySelector('.btn'); b.disabled = true;
+      sb.from('profiles').insert({ id: OM.user.id, discord_name: discordName(OM.user), rp_name: n }).then(function (r) {
+        if (r.error) { b.disabled = false; $('am-msg').textContent = 'Impossible d’enregistrer la demande. Réessaie dans un instant.'; }
+        else location.reload();
+      });
+    });
+  };
+  OM.openInfo = function () {
+    var p = OM.profile || {}, t = OM.state === 'pending'
+      ? '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'
+      : OM.state === 'refused' ? '<h2>Accès refusé</h2><p>Ton accès aux pages réservées n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'
+      : '<h2>Connexion indisponible</h2><p>Réessaie dans quelques instants.</p>';
+    var o = modal(t + '<div class="acts"><button type="button" class="btn alt" id="am-out">Se déconnecter</button></div>');
+    o.querySelector('#am-out').addEventListener('click', OM.logout);
+  };
+
+  /* ---------- en-tête ---------- */
+  var menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  d.addEventListener('click', function (e) { if (menu && !e.target.closest('#abox')) closeMenu(); });
+  function build() {
+    var anchor = $('tbtn') || $('sbtn'); if (!anchor) return;
+    var box = d.createElement('div'); box.id = 'abox'; anchor.parentNode.insertBefore(box, anchor);
+    var b = d.createElement('button'); b.type = 'button'; b.id = 'abtn'; b.className = 'abtn'; box.appendChild(b);
+    var st = OM.state, p = OM.profile || {};
+    if (st === 'approved') {
+      b.innerHTML = '<span class="adot"></span><span class="aname">' + esc(p.rp_name) + '</span>';
+      b.setAttribute('aria-haspopup', 'true');
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (menu) { closeMenu(); return; }
+        menu = d.createElement('div'); menu.className = 'amenu';
+        menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span>' + esc(OM.roleLabel[p.role] || '') + '</span></div>' +
+          (OM.isResp() ? '<a href="admin.html">Administration' + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
+        box.appendChild(menu); menu.querySelector('#am-lo').addEventListener('click', OM.logout);
+      });
+    } else if (st === 'pending') { b.innerHTML = '<span class="adot w"></span><span class="aname">En attente</span>'; b.addEventListener('click', OM.openInfo); }
+    else if (st === 'refused') { b.innerHTML = '<span class="adot r"></span><span class="aname">Accès refusé</span>'; b.addEventListener('click', OM.openInfo); }
+    else if (st === 'new') { b.textContent = 'Choisir mon nom RP'; b.addEventListener('click', OM.openName); }
+    else if (st === 'error') { b.textContent = 'Connexion'; b.addEventListener('click', OM.openInfo); }
+    else { b.textContent = 'Connexion'; b.addEventListener('click', OM.openLogin); }
+  }
+  var pend = 0;
+  function badgeHtml() { return pend > 0 ? ' <span class="nbadge">' + pend + '</span>' : ''; }
+  function badges() {
+    if (!OM.isResp()) return;
+    var jobs = [sb.from('recipes').select('id', { count: 'exact', head: true }).eq('status', 'pending')];
+    if (OM.isAdmin()) jobs.push(sb.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'));
+    Promise.all(jobs).then(function (r) {
+      pend = 0; r.forEach(function (x) { pend += (x && x.count) || 0; });
+      OM.pending = pend;
+      var b = $('abtn'); if (!b) return;
+      var o = b.querySelector('.nbadge'); if (o) o.remove();
+      if (pend > 0) { var s = d.createElement('span'); s.className = 'nbadge'; s.textContent = pend; s.title = pend + ' en attente'; b.appendChild(s); }
+    }).catch(function () {});
+  }
+  function welcome() {
+    if (d.body.getAttribute('data-page') !== 'index') return;
+    var h = d.querySelector('.home.first'); if (!h) return;
+    var p = OM.profile || {}, el = d.createElement('p'); el.className = 'welcome';
+    el.innerHTML = 'Bienvenue, <b>' + esc(p.rp_name) + '</b>' + (p.grade ? ' <span>· ' + esc(p.grade) + '</span>' : '');
+    h.insertBefore(el, h.firstChild);
+  }
+  function loadContent() {
+    var host = $('om-content'); if (!host) return;
+    var slug = d.body.getAttribute('data-page');
+    sb.from('pages').select('html').eq('slug', slug).maybeSingle().then(function (r) {
+      if (r.error || !r.data) host.innerHTML = '<div class="gate" style="margin:40px auto"><h3>Page indisponible</h3><p>Réessaie dans quelques instants.</p></div>';
+      else { host.innerHTML = r.data.html; welcome(); }
+      d.dispatchEvent(new Event('om:content'));
+      if (location.hash) { var t = d.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) t.scrollIntoView(); }
+    }, function () { d.dispatchEvent(new Event('om:content')); });
+  }
+  function lock() {
+    var h = d.documentElement;
+    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); return; }
+    var st = OM.state, p = OM.profile || {}, t, b;
+    if (st === 'pending') { t = '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'; b = ['Se déconnecter', OM.logout]; }
+    else if (st === 'refused') { t = '<h2>Accès refusé</h2><p>Ton accès n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'; b = ['Se déconnecter', OM.logout]; }
+    else if (st === 'new') { t = '<h2>Un dernier pas</h2><p>Choisis ton nom RP pour envoyer ta demande d’accès.</p>'; b = ['Choisir mon nom RP', OM.openName]; }
+    else if (st === 'error') { t = '<h2>Connexion indisponible</h2><p>Réessaie dans quelques instants.</p>'; b = ['Réessayer', function () { location.reload(); }]; }
+    else { t = '<h2>Site réservé aux membres de l’Ordre</h2><p>Connecte-toi avec Discord. Après avoir indiqué ton nom RP, tu pourras entrer dès que ta demande sera validée.</p>'; b = ['Se connecter avec Discord', OM.openLogin]; }
+    var s = $('om-lock') || d.createElement('section'); s.id = 'om-lock';
+    s.innerHTML = '<div class="gate">' + t + '<button type="button" class="btn" id="om-lb"></button></div>';
+    s.querySelector('#om-lb').textContent = b[0]; s.querySelector('#om-lb').addEventListener('click', b[1]);
+    if (!s.parentNode) { var hd = d.querySelector('header.top'); hd.parentNode.insertBefore(s, hd.nextSibling); }
+  }
+  function boot() {
+    OM.ready.then(function () {
+      build();
+      lock();
+      if (OM.state === 'new') OM.openName();
+      if (OM.isMember()) {
+        var pg = location.pathname.split('/').pop() || 'index.html', k = 'om_log_' + pg;
+        try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+        sb.from('access_log').insert({ page: pg }).then(function () {}, function () {});
+      }
+    });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
+})();

@@ -1,0 +1,76 @@
+(function () {
+  var d = document, $ = function (i) { return d.getElementById(i); }, root = $('adm-root');
+  var GRADES = ['Espada', 'Privaron Espada', 'Fraccion Principal', 'Fraccion', 'Menor confirmé', 'Menor', 'Arrancar'];
+  var POLES = ['Pôle clinique', 'Pôle psychologique', 'Pôle pharmaceutique', 'Pôle spirituel', 'Pôle d’intervention'];
+  if (!root) return;
+  var OM = window.OM, tab = 'req', DATA = { prof: [], rec: [], log: [] }, msgT = 0;
+  function esc(s) { return OM.esc(s); }
+  function fr(s) { try { return new Date(s).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
+  function say(t, bad) { var m = $('adm-flash'); if (!m) return; m.textContent = t; m.className = 'adm-flash ' + (bad ? 'bad' : 'ok'); clearTimeout(msgT); msgT = setTimeout(function () { m.textContent = ''; m.className = 'adm-flash'; }, 4000); }
+  function deny(t, b) { root.innerHTML = '<div class="gate"><h3>' + t + '</h3><p>' + b + '</p></div>'; }
+  if (!OM || !OM.enabled) return deny('Administration indisponible', 'La connexion n’est pas encore activée sur ce site.');
+  OM.ready.then(function () {
+    if (OM.state === 'out') { deny('Administration', 'Connecte-toi pour accéder à cette page.'); var b = d.createElement('button'); b.className = 'btn'; b.textContent = 'Se connecter avec Discord'; b.onclick = OM.openLogin; root.querySelector('.gate').appendChild(b); return; }
+    if (!OM.isResp()) return deny('Accès réservé', 'Cette page est réservée aux responsables et à l’administrateur de l’Ordre Médical.');
+    if (!OM.isAdmin()) tab = 'rec';
+    load();
+  });
+  function load() {
+    var sb = OM.sb, jobs = [sb.from('recipes').select('*').order('created_at', { ascending: false })];
+    if (OM.isAdmin()) { jobs.push(sb.from('profiles').select('*').order('created_at', { ascending: false })); jobs.push(sb.from('access_log').select('*').order('at', { ascending: false }).limit(200)); }
+    return Promise.all(jobs).then(function (r) {
+      DATA.rec = (r[0] && r[0].data) || []; DATA.prof = (r[1] && r[1].data) || []; DATA.log = (r[2] && r[2].data) || [];
+      draw();
+    });
+  }
+  function run(p, ok) { return p.then(function (r) { if (r && r.error) { say('Action impossible. Réessaie dans un instant.', true); return; } return load().then(function () { say(ok); }); }); }
+  function tabs() {
+    var pend = DATA.prof.filter(function (x) { return x.status === 'pending'; }).length, prec = DATA.rec.filter(function (x) { return x.status === 'pending'; }).length;
+    var T = OM.isAdmin() ? [['req', 'Demandes' + (pend ? ' (' + pend + ')' : '')], ['mem', 'Membres'], ['rec', 'Recettes' + (prec ? ' (' + prec + ')' : '')], ['log', 'Journal']] : [['rec', 'Recettes' + (prec ? ' (' + prec + ')' : '')]];
+    return '<div class="atabs" role="tablist">' + T.map(function (t) { return '<button type="button" role="tab" class="atab' + (t[0] === tab ? ' on' : '') + '" data-t="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  }
+  function who(p) { return '<b>' + esc(p.rp_name) + '</b>' + (p.discord_name ? ' <span class="mut">Discord : ' + esc(p.discord_name) + '</span>' : '') + ' <span class="mut">· ' + fr(p.created_at) + '</span>'; }
+  function panel() {
+    var h = '', me = OM.user.id;
+    if (tab === 'req') {
+      var q = DATA.prof.filter(function (x) { return x.status === 'pending'; });
+      h = q.length ? q.map(function (p) { return '<div class="arow"><div>' + who(p) + '</div><div class="aact"><button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Accepter</button><button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Refuser</button></div></div>'; }).join('') : '<p class="empty">Aucune demande en attente.</p>';
+    } else if (tab === 'mem') {
+      var m = DATA.prof.filter(function (x) { return x.status !== 'pending'; });
+      h = m.length ? m.map(function (p) {
+        var self = p.id === me, ro = p.status === 'approved' ? '<select data-a="role" data-id="' + esc(p.id) + '" aria-label="Rôle de ' + esc(p.rp_name) + '"' + (self ? ' disabled' : '') + '>' + OM.roleOrder.map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + OM.roleLabel[r] + '</option>'; }).join('') + '</select>' : '<span class="tagr">Accès refusé</span>';
+        var bt = self ? '<span class="mut">C’est toi</span>' : p.status === 'approved' ? '<button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Retirer l’accès</button>' : '<button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Rétablir</button>';
+        var gr = p.status === 'approved' ? '<div class="agp"><label>Grade <select data-a="grade" data-id="' + esc(p.id) + '">' + GRADES.map(function (g) { return '<option' + ((p.grade || 'Arrancar') === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
+          '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div></div>' : '';
+        return '<div class="arow"><div>' + who(p) + '</div><div class="aact">' + ro + bt + '</div>' + gr + '</div>';
+      }).join('') : '<p class="empty">Aucun membre pour le moment.</p>';
+    } else if (tab === 'rec') {
+      var pr = DATA.rec.filter(function (x) { return x.status === 'pending'; }), ap = DATA.rec.filter(function (x) { return x.status === 'approved'; });
+      var card = function (r, pend) {
+        return '<div class="arow"><div><b>' + esc(r.nom) + '</b> <span class="mut">' + esc(r.categorie) + ' · par ' + esc(r.author_rp || '—') + ' · ' + fr(r.created_at) + '</span><br><span class="mut">Effet : ' + esc(r.effet) + '</span><br><span class="mut">' + (r.ingredients || []).map(esc).join(' · ') + '</span></div><div class="aact">' +
+          (pend ? '<button class="btn" data-a="rok" data-id="' + r.id + '">Accepter</button><button class="btn alt" data-a="rdel" data-id="' + r.id + '">Refuser</button>' : '<button class="btn alt" data-a="rdel" data-id="' + r.id + '">Supprimer</button>') + '</div></div>';
+      };
+      h = '<h3 class="asub">À valider</h3>' + (pr.length ? pr.map(function (r) { return card(r, true); }).join('') : '<p class="empty">Aucune recette en attente.</p>') + '<h3 class="asub">Dans le livre</h3>' + (ap.length ? ap.map(function (r) { return card(r, false); }).join('') : '<p class="empty">Le livre est vide.</p>');
+    } else {
+      h = DATA.log.length ? '<div class="atable"><table><thead><tr><th>Date</th><th>Nom RP</th><th>Page</th></tr></thead><tbody>' + DATA.log.map(function (l) { return '<tr><td>' + fr(l.at) + '</td><td>' + esc(l.rp_name || '—') + '</td><td>' + esc(l.page || '') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="mut">Les 200 derniers passages.</p>' : '<p class="empty">Aucun passage enregistré.</p>';
+    }
+    return h;
+  }
+  function draw() { root.innerHTML = tabs() + '<p class="adm-flash" id="adm-flash" role="status" aria-live="polite"></p><div class="apanel">' + panel() + '</div>'; }
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-t]'); if (t) { tab = t.getAttribute('data-t'); draw(); return; }
+    var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), sb = OM.sb; b.disabled = true;
+    if (a === 'ok') run(sb.from('profiles').update({ status: 'approved' }).eq('id', id), 'Accès accordé.');
+    else if (a === 'no') run(sb.from('profiles').update({ status: 'refused' }).eq('id', id), 'Accès retiré.');
+    else if (a === 'rok') run(sb.from('recipes').update({ status: 'approved' }).eq('id', id), 'Recette ajoutée au livre.');
+    else if (a === 'rdel') run(sb.from('recipes').delete().eq('id', id), 'Recette supprimée.');
+  });
+  root.addEventListener('change', function (e) {
+    var g = e.target.closest('select[data-a=grade]');
+    if (g) { run(OM.sb.from('profiles').update({ grade: g.value }).eq('id', g.getAttribute('data-id')), 'Grade modifié.'); return; }
+    var c = e.target.closest('input[data-a=pole]');
+    if (c) { var box = c.closest('.apol'), v = [].slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); run(OM.sb.from('profiles').update({ poles: v }).eq('id', box.getAttribute('data-id')), 'Pôles modifiés.'); return; }
+    var s = e.target.closest('select[data-a=role]'); if (!s) return;
+    run(OM.sb.from('profiles').update({ role: s.value }).eq('id', s.getAttribute('data-id')), 'Rôle modifié.');
+  });
+})();

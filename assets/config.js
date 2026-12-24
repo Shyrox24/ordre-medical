@@ -1,0 +1,1 @@
+window.OM_CFG={"url": "https://hpyvznjssuhipyonkzua.supabase.co", "key": "sb_publishable_D1Q7tQe7bB0z7VoF4yKT1A_RLZ_zW-L"};

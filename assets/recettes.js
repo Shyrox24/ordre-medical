@@ -1,0 +1,179 @@
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var REPO = 'Shyrox24/ordre-medical', API = 'https://api.github.com/repos/' + REPO + '/contents/recettes.json';
+  var data = [], ids = [], ready = false;
+  var DB = !!(window.OM && window.OM.enabled);
+  window.addEventListener('load', function () { ready = true; });
+
+  /* ---------- formulaire ---------- */
+  function showMsg(t, bad) {
+    var m = $('r-msg'); if (!m) { m = document.createElement('p'); m.id = 'r-msg'; m.setAttribute('role', 'status'); f.parentNode.insertBefore(m, f.nextSibling); }
+    m.className = bad ? 'err' : 'ok'; m.textContent = t; m.hidden = false;
+  }
+  function submitDb(v) {
+    var btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    var ings = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').trim(); }).filter(Boolean);
+    window.OM.sb.from('recipes').insert({ nom: v.nom, categorie: v.cat, effet: v.effet, description: v.desc || null, ingredients: ings }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { showMsg('La recette n’a pas pu être envoyée. Réessaie dans un instant.', true); return; }
+      f.reset(); prepForm(); showMsg('Recette envoyée. Elle apparaîtra dans le livre une fois validée.', false);
+    });
+  }
+  function prepForm() {
+    var me = window.OM.profile || {}; $('r-aut').value = me.rp_name || ''; $('r-aut').readOnly = true; $('r-date').parentNode.style.display = 'none';
+  }
+
+  var f = $('rf');
+  if (f) {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n };
+    var today = p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
+    $('r-date').value = today;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = { nom: $('r-nom').value.trim(), cat: $('r-cat').value, effet: $('r-effet').value.trim(), desc: $('r-desc').value.trim(),
+        ing: $('r-ing').value.trim(), aut: $('r-aut').value.trim(), date: $('r-date').value.trim() };
+      if (!v.nom || !v.effet || !v.ing || !v.aut) { $('r-err').hidden = false; return; }
+      $('r-err').hidden = true;
+      if (DB) { submitDb(v); return; }
+      var l = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').trim(); }).filter(Boolean).map(function (x) { return '- ' + x; }).join('\n');
+      $('r-out').value = '**Recette : ' + v.nom + '**\nCatégorie : ' + v.cat + '\nEffet : ' + v.effet + (v.desc ? '\nDescription : ' + v.desc : '') +
+        '\n\n**Ingrédients**\n' + l + '\n\nAuteur : ' + v.aut + (v.date ? '\nDate : ' + v.date : '');
+      $('r-box').hidden = false; $('r-ok').hidden = true;
+      $('r-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    $('r-rst').addEventListener('click', function () {
+      setTimeout(function () { $('r-box').hidden = true; $('r-err').hidden = true; $('r-date').value = today; }, 0);
+    });
+    $('r-copy').addEventListener('click', function () {
+      var o = $('r-out'), ok = function () { $('r-ok').hidden = false; };
+      function fb() { o.focus(); o.select(); try { document.execCommand('copy'); ok(); } catch (e) {} }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.value).then(ok, fb); else fb();
+    });
+  }
+
+  /* ---------- recueil ---------- */
+  var pgL = $('pgL'); if (!pgL) return;
+  var pgR = $('pgR'), q = $('f-q'), c = $('f-c'), NOM = document.body.getAttribute('data-nom') || 'Recueil';
+  var ICONS = {}, pages = [], sp = 0, closed = true;
+  var SUB = 'Pôle pharmaceutique', TAG = 'Tome unique · Synthèses & préparations';
+  var key = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+  var single = function () { return window.innerWidth <= 800; };
+  function ing(s) {
+    var m = /^\s*(?:(\d+)\s*[x×]|[x×]\s*(\d+)|(\d+))\s+(.+)$/i.exec(s), nm = m ? m[4] : s, ic = ICONS[key(nm)];
+    return '<li>' + (m ? '<span class="qty">x' + (m[1] || m[2] || m[3]) + '</span>' : '') +
+      (ic ? '<img class="ico" src="' + esc(ic) + '" alt="" loading="lazy">' : '') + '<span class="in">' + esc(nm) + '</span></li>';
+  }
+  function matches(r) {
+    var t = q.value.toLowerCase().trim(), k = c.value, txt = [r.nom, r.effet, r.description || '', (r.ingredients || []).join(' ')].join(' ').toLowerCase();
+    return (!k || r.categorie === k) && (!t || txt.indexOf(t) >= 0);
+  }
+  function build() {
+    pages = [{ t: 'toc' }];
+    data.forEach(function (r, i) { if (matches(r)) pages.push({ t: 'rec', i: i }); });
+  }
+  function pageHtml(p, n) {
+    if (!p) return '<div class="blankpg"></div>';
+    var num = '<div class="pno">' + n + '</div>';
+    if (p.t === 'toc') {
+      var li = pages.filter(function (x) { return x.t === 'rec'; }).map(function (x, k) {
+        var r = data[x.i];
+        return '<li><button type="button" class="tl" data-p="' + (k + 1) + '"><span class="tti">' + esc(r.nom) + '</span><span class="dots"></span><span class="tn">' + (k + 2) + '</span><span class="tc">' + esc(r.categorie) + '</span></button></li>';
+      }).join('');
+      return '<div class="eyebrow">' + esc(NOM) + '</div><h3>Sommaire</h3><div class="orn"></div>' +
+        (li ? '<ul class="toc2">' + li + '</ul>' : '<p class="empty">' + (data.length ? 'Aucune recette ne correspond.' : 'Aucune entrée pour le moment.') + '</p>') + num;
+    }
+    var r = data[p.i];
+    return '<div class="eyebrow">Recette</div><h3>' + esc(r.nom) + '</h3><span class="tag">' + esc(r.categorie) + '</span>' +
+      '<p class="eff"><span>Effet —</span> ' + esc(r.effet) + '</p>' +
+      (r.description ? '<p class="desc">' + esc(r.description) + '</p>' : '') +
+      '<h4>Ingrédients</h4><ul class="ing">' + (r.ingredients || []).map(ing).join('') + '</ul>' +
+      (r.auteur ? '<p class="by">Consignée par ' + esc(r.auteur) + (r.date ? ' · ' + esc(r.date) : '') + '</p>' : '') +
+      num;
+  }
+  function total() { return single() ? pages.length : Math.ceil(pages.length / 2); }
+  function coverHtml() {
+    var w = String(NOM).split(' '), t1 = esc(w.shift()), t2 = esc(w.join(' '));
+    return '<div class="cv-in"><i class="cv-c a"></i><i class="cv-c b"></i><i class="cv-c c"></i><i class="cv-c d"></i>' +
+      '<div class="cv-mid"><div class="cv-rule"></div><h2>' + t1 + (t2 ? '<br>' + t2 : '') + '</h2><div class="cv-rule"></div>' +
+      '<p class="cv-sub">' + esc(SUB) + '</p>' +
+      '<svg class="cv-ico" viewBox="0 0 40 64" aria-hidden="true"><rect x="12" y="2" width="16" height="9" rx="2"/><path d="M14 11v10l-9 22a9 9 0 0 0 8 13h14a9 9 0 0 0 8-13l-9-22V11"/><path class="fl" d="M8 44h24l3 8a6 6 0 0 1-5 8H10a6 6 0 0 1-5-8z"/></svg>' +
+      '<p class="cv-tag">' + esc(TAG) + '</p></div><p class="cv-hint">Cliquer pour ouvrir le registre</p></div>';
+  }
+  function openCover() { if (!closed) return; closed = false; sp = 0; draw(1); }
+  function draw(dir) {
+    var bk = $('book'), cv = $('bk-cover');
+    if (!cv) { cv = document.createElement('div'); cv.id = 'bk-cover'; cv.className = 'bk-cover'; cv.setAttribute('role', 'button'); cv.setAttribute('tabindex', '0'); cv.setAttribute('aria-label', 'Ouvrir ' + NOM); cv.innerHTML = coverHtml(); bk.insertBefore(cv, bk.firstChild); cv.addEventListener('click', openCover); cv.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCover(); } }); }
+    bk.classList.toggle('closed', closed);
+    if (closed) { $('bk-prev').disabled = true; $('bk-next').disabled = !pages.length; $('bk-count').textContent = 'Couverture'; return; }
+    var n = total(); sp = Math.max(0, Math.min(sp, n - 1)); var s = single();
+    var a = s ? sp : sp * 2, b = a + 1;
+    pgL.innerHTML = pageHtml(pages[a], a + 1);
+    pgR.innerHTML = s ? '' : pageHtml(pages[b], b + 1); pgR.hidden = s;
+    $('book').classList.toggle('one', s);
+    [pgL, pgR].forEach(function (el) { el.classList.remove('flip-n', 'flip-p'); });
+    if (dir) { void pgL.offsetWidth; [pgL, pgR].forEach(function (el) { el.classList.add(dir > 0 ? 'flip-n' : 'flip-p'); }); }
+    $('bk-prev').disabled = false; $('bk-next').disabled = sp >= n - 1;
+    $('bk-count').textContent = s ? 'Page ' + (a + 1) + ' / ' + pages.length : 'Pages ' + (a + 1) + (pages[b] ? ' – ' + (b + 1) : '') + ' / ' + pages.length;
+    var first = [pages[a], s ? null : pages[b]].filter(function (x) { return x && x.t === 'rec'; })[0];
+    if (ready && first) { try { history.replaceState(null, '', '#' + ids[first.i]); } catch (e) {} }
+  }
+  function gotoPage(k, dir) { closed = false; sp = single() ? k : Math.floor(k / 2); draw(dir === undefined ? 0 : dir); }
+  function render(keepHash) {
+    ids = window.omSlugs(data); build(); sp = 0; if (keepHash && location.hash.length > 1) closed = false;
+    $('bk-f').hidden = !data.length;
+    $('book').classList.toggle('blank', !data.length);
+    var k = keepHash ? ids.indexOf(location.hash.slice(1)) : -1;
+    if (k >= 0) { q.value = ''; c.value = ''; build(); var pi = pages.findIndex(function (x) { return x.t === 'rec' && x.i === k; }); if (pi >= 0) { closed = false; gotoPage(pi, 0); return; } }
+    draw(0);
+  }
+  function filt() { build(); sp = 0; closed = false; $('rnone').hidden = pages.length > 1 || !data.length; draw(0); }
+  $('bk-prev').addEventListener('click', function () { if (closed) return; if (sp > 0) { sp--; draw(-1); } else { closed = true; draw(0); } });
+  $('bk-next').addEventListener('click', function () { if (closed) { openCover(); return; } if (sp < total() - 1) { sp++; draw(1); } });
+  q.addEventListener('input', filt); c.addEventListener('change', filt);
+  $('book').addEventListener('keydown', function (e) {
+    if (e.target.id === 'bk-cover') return; if (e.key === 'ArrowLeft') $('bk-prev').click(); else if (e.key === 'ArrowRight') $('bk-next').click();
+  });
+  $('book').addEventListener('click', function (e) {
+    var b = e.target.closest('.tl'); if (b) { gotoPage(+b.getAttribute('data-p'), 1); if (single()) $('book').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  var wasSingle = single();
+  window.addEventListener('resize', function () { var s = single(); if (s !== wasSingle) { wasSingle = s; sp = 0; draw(0); } });
+  window.addEventListener('hashchange', function () { if (data.length) render(true); });
+
+  var jget = function (u, d) { return fetch(u + '?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : d; }).catch(function () { return d; }); };
+  var openBook = function () { document.body.classList.remove('gated'); };
+  function gate() {
+    var OM = window.OM, p = OM.profile || {}, g = document.createElement('div'); g.className = 'gate';
+    var t = { out: ['Réservé aux membres de l’Ordre', 'Connecte-toi avec Discord pour consulter le recueil et proposer tes recettes.', 'Se connecter avec Discord', OM.openLogin],
+      'new': ['Un dernier pas', 'Choisis ton nom RP pour envoyer ta demande d’accès.', 'Choisir mon nom RP', OM.openName],
+      pending: ['Demande envoyée', 'Ton compte « ' + OM.esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.', '', null],
+      refused: ['Accès refusé', 'Ton accès au recueil n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.', '', null],
+      error: ['Connexion indisponible', 'Réessaie dans quelques instants.', '', null] }[OM.state] || ['Réservé aux membres', '', '', null];
+    g.innerHTML = '<h3>' + t[0] + '</h3><p>' + t[1] + '</p>' + (t[2] ? '<button type="button" class="btn">' + t[2] + '</button>' : '');
+    var b = g.querySelector('button'); if (b) b.addEventListener('click', t[3]);
+    var sec = $('book').closest('section'); sec.insertBefore(g, $('bk-f'));
+  }
+  function loadDb() {
+    var OM = window.OM, fr = function (s) { try { return new Date(s).toLocaleDateString('fr-FR'); } catch (e) { return ''; } };
+    var lead = document.querySelector('#sec-form .lead'); if (lead) lead.textContent = 'Remplis la fiche et envoie-la. Elle apparaîtra dans le livre une fois validée.';
+    var box = $('r-box'); if (box) box.remove();
+    var rst = $('r-rst'); if (rst) rst.addEventListener('click', function () { setTimeout(prepForm, 0); });
+    prepForm();
+    Promise.all([OM.sb.from('recipes').select('*').eq('status', 'approved').order('created_at', { ascending: true }), jget('ingredients.json', {})]).then(function (res) {
+      var rows = (res[0] && res[0].data) || [];
+      data = rows.map(function (r) { return { nom: r.nom, categorie: r.categorie, effet: r.effet, description: r.description || '', ingredients: r.ingredients || [], auteur: r.author_rp || '', date: fr(r.created_at) }; });
+      var m = res[1]; Object.keys(m).forEach(function (k) { ICONS[key(k)] = m[k]; });
+      render(true);
+    });
+  }
+  if (DB) {
+    window.OM.ready.then(function () { if (window.OM.isMember()) { openBook(); loadDb(); } else { gate(); } });
+  } else {
+    openBook();
+    Promise.all([jget('recettes.json', []), jget('ingredients.json', {})]).then(function (res) {
+      data = res[0]; var m = res[1]; Object.keys(m).forEach(function (k) { ICONS[key(k)] = m[k]; });
+      render(true);
+    });
+  }
+})();
