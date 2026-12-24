@@ -78,13 +78,13 @@
     if (p.t === 'toc') {
       var li = pages.filter(function (x) { return x.t === 'rec'; }).map(function (x, k) {
         var r = data[x.i];
-        return '<li><button type="button" class="tl" data-p="' + (k + 1) + '"><span class="tti">' + esc(r.nom) + '</span><span class="dots"></span><span class="tn">' + (k + 2) + '</span><span class="tc">' + esc(r.categorie) + '</span></button></li>';
+        return '<li><button type="button" class="tl" data-p="' + (k + 1) + '"><span class="tti">' + esc(r.nom) + '</span><span class="dots"></span><span class="tn">' + (k + 2) + '</span><span class="tc">' + esc((window.OM && window.OM.cat1 ? window.OM.cat1(r.categorie) : r.categorie)) + '</span></button></li>';
       }).join('');
       return '<div class="eyebrow">' + esc(NOM) + '</div><h3>Sommaire</h3><div class="orn"></div>' +
         (li ? '<ul class="toc2">' + li + '</ul>' : '<p class="empty">' + (data.length ? 'Aucune recette ne correspond.' : 'Aucune entrée pour le moment.') + '</p>') + num;
     }
     var r = data[p.i];
-    return '<div class="eyebrow">Recette</div><h3>' + esc(r.nom) + '</h3><span class="tag">' + esc(r.categorie) + '</span>' +
+    return '<div class="eyebrow">Recette</div><h3>' + esc(r.nom) + '</h3><span class="tag">' + esc((window.OM && window.OM.cat1 ? window.OM.cat1(r.categorie) : r.categorie)) + '</span>' +
       '<p class="eff"><span>Effet —</span> ' + esc(r.effet) + '</p>' +
       (r.description ? '<p class="desc">' + esc(r.description) + '</p>' : '') +
       '<h4>Ingrédients</h4><ul class="ing">' + (r.ingredients || []).map(ing).join('') + '</ul>' +
