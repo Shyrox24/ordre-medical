@@ -36,7 +36,7 @@
       $('r-err').hidden = true;
       if (DB) { submitDb(v); return; }
       var l = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').trim(); }).filter(Boolean).map(function (x) { return '- ' + x; }).join('\n');
-      $('r-out').value = '**Recette : ' + v.nom + '**\nCatégorie : ' + v.cat + '\nEffet : ' + v.effet + (v.desc ? '\nDescription : ' + v.desc : '') +
+      $('r-out').value = '**Recette : ' + v.nom + '**\nCatégorie : ' + (window.OM && window.OM.cat1 ? window.OM.cat1(v.cat) : v.cat) + '\nEffet : ' + v.effet + (v.desc ? '\nDescription : ' + v.desc : '') +
         '\n\n**Ingrédients**\n' + l + '\n\nAuteur : ' + v.aut + (v.date ? '\nDate : ' + v.date : '');
       $('r-box').hidden = false; $('r-ok').hidden = true;
       $('r-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
