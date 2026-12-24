@@ -32,7 +32,7 @@
       e.preventDefault();
       var v = { nom: $('r-nom').value.trim(), cat: $('r-cat').value, effet: $('r-effet').value.trim(), desc: $('r-desc').value.trim(),
         ing: $('r-ing').value.trim(), aut: $('r-aut').value.trim(), date: $('r-date').value.trim() };
-      if (!v.nom || !v.effet || !v.ing || !v.aut) { $('r-err').hidden = false; return; }
+      if (!v.nom || !v.cat || !v.effet || !v.ing || !v.aut) { $('r-err').hidden = false; return; }
       $('r-err').hidden = true;
       if (DB) { submitDb(v); return; }
       var l = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').trim(); }).filter(Boolean).map(function (x) { return '- ' + x; }).join('\n');
@@ -49,6 +49,113 @@
       function fb() { o.focus(); o.select(); try { document.execCommand('copy'); ok(); } catch (e) {} }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(o.value).then(ok, fb); else fb();
     });
+
+    /* ---------- lecture d'une capture du livre (tout se fait dans le navigateur, la photo n'est pas envoyée) ---------- */
+    var inImg = $('r-img');
+    if (inImg) {
+      var TJS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', wk = null, busy = false;
+      /*SCAN-PARSE-START*/
+      var scanClean = function (t) { return (t || '').replace(/[\s|]+/g, ' ').replace(/^[\s|\[\]\-•*]+/, '').trim(); };
+      var scanCap = function (t) { t = (t || '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+      var scanMed = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : 0; };
+      function scanIng(l) {
+        var w = (l.words || []).filter(function (x) { return x.text && x.text.trim(); });
+        if (!w.length) return null;
+        var H = Math.min.apply(null, w.filter(function (x) { return x.text.length >= 3 && x.confidence >= 50; }).map(function (x) { return x.bbox.y1 - x.bbox.y0; }));
+        if (!isFinite(H)) H = 20;
+        while (w.length > 1 && (w[0].confidence < 50 || (w[0].text.length < 2 && !/[A-Za-zÀ-ÿ]/.test(w[0].text)))) w.shift();
+        var k = [w[0]], j;
+        for (j = 1; j < w.length; j++) { if (w[j].bbox.x0 - w[j - 1].bbox.x1 > 3 * H) break; k.push(w[j]); }
+        while (k.length > 1 && k[k.length - 1].confidence < 40) k.pop();
+        var name = scanCap(k.map(function (x) { return x.text; }).join(' ').replace(/[\s|.,;:!?]+$/, ''));
+        if (name.length < 3) return null;
+        return { name: name, x0: k[0].bbox.x0, H: H,
+          y0: Math.min.apply(null, k.map(function (x) { return x.bbox.y0; })), y1: Math.max.apply(null, k.map(function (x) { return x.bbox.y1; })) };
+      }
+      function scanParse(data) {
+        var P = (data.paragraphs || []).map(function (p) { return { t: scanClean(p.text), lines: p.lines || [] }; }).filter(function (p) { return p.t; });
+        var out = { nom: '', effet: '', desc: '', ings: [] }, s = 0, st = 1, i, p, m;
+        P.forEach(function (q, n) { if (!s && /^recette\W*$/i.test(q.t)) s = n + 1; });
+        for (i = s; i < P.length; i++) {
+          p = P[i];
+          if (/^ingr[ée]dients?\W*$/i.test(p.t)) { st = 3; continue; }
+          if (st === 3) {
+            if (/^pr[ée]parer\b/i.test(p.t) || /^[«"“]/.test(p.t)) break;
+            p.lines.forEach(function (l) { var g = scanIng(l); if (g) out.ings.push(g); });
+            continue;
+          }
+          m = p.t.match(/^effet\s*[—–\-:]*\s*([\s\S]*)$/i);
+          if (m) { out.effet = m[1].trim(); st = 2; continue; }
+          if (st === 1) { if (!out.nom && /[A-Za-zÀ-ÿ]{3,}/.test(p.t)) out.nom = p.t; continue; }
+          out.desc += (out.desc ? ' ' : '') + p.t;
+        }
+        var hm = scanMed(out.ings.map(function (g) { return g.H; }));
+        out.ings.forEach(function (g) { g.H = hm; });
+        var low = out.nom.toLowerCase();
+        out.nom = scanCap(low);
+        out.cat = /seringue/.test(low) ? 'Seringues' : /vaccin/.test(low) ? 'Vaccins' : /infusion/.test(low) ? 'Infusions' : /rem[èe]de/.test(low) ? 'Remèdes' : /m[ée]dicament/.test(low) ? 'Médicaments' : '';
+        return out;
+      }
+      /*SCAN-PARSE-END*/
+      var say = function (t, bad) { var m = $('r-scanmsg'); m.textContent = t; m.className = bad ? 'err' : 'mut'; m.hidden = !t; };
+      var loadLib = function () { return new Promise(function (ok, ko) { if (window.Tesseract) return ok(); var s = document.createElement('script'); s.src = TJS; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); };
+      var toCanvas = function (file) {
+        return new Promise(function (ok, ko) {
+          var url = URL.createObjectURL(file), im = new Image();
+          im.onload = function () {
+            var k = im.width < 1400 ? Math.min(3, 1400 / im.width) : im.width > 2200 ? 2200 / im.width : 1;
+            var c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+            var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+            var d = x.getImageData(0, 0, c.width, c.height), px = d.data, i, g;
+            for (i = 0; i < px.length; i += 4) { g = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) | 0; px[i] = px[i + 1] = px[i + 2] = g; }
+            x.putImageData(d, 0, 0); URL.revokeObjectURL(url); ok(c);
+          };
+          im.onerror = function () { URL.revokeObjectURL(url); ko(new Error('image')); };
+          im.src = url;
+        });
+      };
+      /* la quantité est dans une petite case à gauche de l'ingrédient : on la découpe et on la lit seule */
+      var qtyCanvas = function (cv, g) {
+        var sx = Math.max(0, g.x0 - 7.6 * g.H), sw = 2.3 * g.H, cy = (g.y0 + g.y1) / 2, sy = Math.max(0, cy - 0.7 * g.H), sh = 1.9 * g.H, K = 3, M = 30;
+        var c = document.createElement('canvas'); c.width = Math.round(sw * K) + 2 * M; c.height = Math.round(sh * K) + 2 * M;
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, M, M, Math.round(sw * K), Math.round(sh * K));
+        var d = x.getImageData(0, 0, c.width, c.height), px = d.data, i, v;
+        for (i = 0; i < px.length; i += 4) { v = px[i] < 150 ? 0 : 255; px[i] = px[i + 1] = px[i + 2] = v; }
+        x.putImageData(d, 0, 0); return c;
+      };
+      var scanRun = function (file) {
+        busy = true; inImg.disabled = true; say('Chargement du lecteur… la première fois, cela peut prendre une minute.', false);
+        var cv;
+        return loadLib().then(function () { return toCanvas(file); }).then(function (c) {
+          cv = c;
+          return wk ? wk : window.Tesseract.createWorker('fra', 1, { logger: function (m) { if (m.status === 'recognizing text') say('Lecture en cours… ' + Math.round(m.progress * 100) + ' %', false); } });
+        }).then(function (w) {
+          wk = w; return wk.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '' });
+        }).then(function () { return wk.recognize(cv); }).then(function (r) {
+          var res = scanParse(r.data), seq = Promise.resolve();
+          if (!res.nom && !res.effet && !res.ings.length) throw new Error('vide');
+          if (res.ings.length) seq = wk.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'xX×0123456789' });
+          res.ings.forEach(function (g) {
+            seq = seq.then(function () { return wk.recognize(qtyCanvas(cv, g)); }).then(function (q) {
+              var n = (q.data.text || '').replace(/[^0-9]/g, ''); g.qty = n && n.length < 3 ? parseInt(n, 10) : 0;
+            });
+          });
+          return seq.then(function () { return wk.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '' }); }).then(function () { return res; });
+        }).then(function (res) {
+          $('r-nom').value = res.nom; $('r-effet').value = res.effet; $('r-desc').value = res.desc;
+          $('r-ing').value = res.ings.map(function (g) { return (g.qty ? g.qty + 'x ' : '') + g.name; }).join('\n');
+          var sel = $('r-cat'), ph = sel.querySelector('option[value=""]');
+          if (res.cat) { if (ph) ph.remove(); sel.value = res.cat; }
+          else { if (!ph) { ph = document.createElement('option'); ph.value = ''; ph.textContent = '— Choisis la catégorie —'; sel.insertBefore(ph, sel.firstChild); } sel.value = ''; }
+          var miss = res.ings.filter(function (g) { return !g.qty; }).map(function (g) { return g.name; });
+          say('Lecture terminée. Relis chaque champ avant d’envoyer' + (res.cat ? '' : ' et choisis la catégorie') + (miss.length ? '. Quantité non lue pour : ' + miss.join(', ') : '') + '.', false);
+        }).catch(function (e) {
+          say(e && e.message === 'vide' ? 'Je n’ai rien pu lire sur cette image. Essaie avec une capture d’écran plus nette de la page de la recette.' : 'La lecture a échoué. Vérifie ta connexion et réessaie, ou remplis le formulaire à la main.', true);
+        }).then(function () { busy = false; inImg.disabled = false; inImg.value = ''; });
+      };
+      inImg.addEventListener('change', function () { if (inImg.files && inImg.files[0] && !busy) scanRun(inImg.files[0]); });
+    }
   }
 
   /* ---------- recueil ---------- */
