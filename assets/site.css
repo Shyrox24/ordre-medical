@@ -378,7 +378,7 @@ html.om-lock body{background:#110D0C}
 /* pastilles par grade */
 .g1{--gc:#7A1F1F;--gt:#fff}.g2{--gc:#C0392B;--gt:#fff}.g3{--gc:#C2571A;--gt:#fff}.g4{--gc:#C9A24B;--gt:#1A1208}.g5{--gc:#23707E;--gt:#fff}.g6{--gc:#5B6B8C;--gt:#fff}.g7{--gc:#6F675F;--gt:#fff}
 .gpast{align-self:flex-start;padding:3px 11px;border-radius:99px;background:var(--gc);color:var(--gt);font:600 12.5px system-ui,sans-serif;letter-spacing:.02em}
-.ptag::before{display:none}.ptag{gap:0}
+.ptag{gap:7px;border-width:1.5px}.ptag::before{display:block}
 .rpast{background:transparent;color:var(--ink);border:1px solid var(--line);line-height:1.3;border-radius:12px;padding:3px 10px;font:500 12.5px system-ui,sans-serif;align-self:flex-start}
 .pcard{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0 8px}
 .prow{display:flex;flex-direction:column;gap:4px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;border-top:3px solid #A02D2D;min-width:0;overflow-wrap:anywhere}.prow span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}.prow b{font-family:Georgia,serif;font-weight:400;font-size:18px;color:var(--hc)}

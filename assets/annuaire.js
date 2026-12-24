@@ -26,7 +26,7 @@
       var L = list.filter(function (m) { return (m.grade || 'Arrancar') === g; }).sort(function (a, b) { return a.rp_name.localeCompare(b.rp_name, 'fr'); });
       if (!L.length) return;
       h += '<h2 class="ag">' + OM.esc(g) + ' <span>' + L.length + '</span></h2><div class="agrid">' + L.map(function (m) {
-        var tags = (m.poles || []).slice().sort(function (a, b) { return POLES.indexOf(a) - POLES.indexOf(b); }).map(function (p) { return '<span class="ptag">' + OM.esc(p) + '</span>'; }).join('');
+        var tags = (m.poles || []).slice().sort(function (a, b) { return POLES.indexOf(a) - POLES.indexOf(b); }).map(function (p) { return '<span class="ptag p-' + (PK[p] || 'x') + '">' + OM.esc(p) + '</span>'; }).join('');
         var rp = RK[m.role] ? '<span class="rpast">' + OM.esc(OM.roleLabel[m.role]) + '</span>' : '';
         return '<div class="mcard"><b>' + OM.esc(m.rp_name) + '</b><span class="gpast ' + (GK[m.grade || 'Arrancar'] || 'g7') + '">' + OM.esc(m.grade || 'Arrancar') + '</span>' + rp + (tags ? '<div class="ptags">' + tags + '</div>' : '<div class="ptags"><span class="pnone">Aucun pôle</span></div>') + '</div>';
       }).join('') + '</div>';
