@@ -388,3 +388,4 @@ html.om-lock body{background:#110D0C}
 .adot{background:var(--gc,#58c27d);box-shadow:0 0 0 2px rgba(255,255,255,.55)}
 .adot.w{background:#e0b04a}.adot.r{background:#e06666}
 .amg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.amg i{font-style:normal}.amg em{font-style:normal;font-size:13px;color:var(--mut)}
+.rpast[class*=" p-"]{background:var(--pc);color:var(--pt);border-color:transparent;font-weight:600}
