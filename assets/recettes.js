@@ -63,7 +63,7 @@
         if (!w.length) return null;
         var H = Math.min.apply(null, w.filter(function (x) { return x.text.length >= 3 && x.confidence >= 50; }).map(function (x) { return x.bbox.y1 - x.bbox.y0; }));
         if (!isFinite(H)) H = 20;
-        while (w.length > 1 && (w[0].confidence < 50 || (w[0].text.length < 2 && !/[A-Za-zÀ-ÿ]/.test(w[0].text)))) w.shift();
+        while (w.length > 1 && (w[0].text.length < 2 || (w[0].text.length < 3 && w[0].confidence < 60))) w.shift();
         var k = [w[0]], j;
         for (j = 1; j < w.length; j++) { if (w[j].bbox.x0 - w[j - 1].bbox.x1 > 3 * H) break; k.push(w[j]); }
         while (k.length > 1 && k[k.length - 1].confidence < 40) k.pop();
