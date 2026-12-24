@@ -7,6 +7,7 @@
   var PK = { 'Pôle clinique': 'clin', 'Pôle psychologique': 'psy', 'Pôle pharmaceutique': 'pha', 'Pôle spirituel': 'spi', 'Pôle d’intervention': 'int' };
   var RK = { resp_clinique: 'Pôle clinique', resp_psychologique: 'Pôle psychologique', resp_pharmaceutique: 'Pôle pharmaceutique', resp_spirituel: 'Pôle spirituel', resp_intervention: 'Pôle d’intervention' };
   var GK = { 'Espada': 'g1', 'Privaron Espada': 'g2', 'Fraccion Principal': 'g3', 'Fraccion': 'g4', 'Menor confirmé': 'g5', 'Menor': 'g6', 'Arrancar': 'g7' };
+  var RS = { resp_clinique: 'Resp. clinique', resp_psychologique: 'Resp. psychologique', resp_pharmaceutique: 'Resp. pharmaceutique', resp_spirituel: 'Resp. spirituel', resp_intervention: 'Resp. intervention' };
   var q = '', rows = [];
   function msg(t) { root.innerHTML = '<p class="empty">' + t + '</p>'; }
   if (!OM || !OM.enabled) return msg('L’annuaire n’est pas encore disponible.');
@@ -27,7 +28,7 @@
       if (!L.length) return;
       h += '<h2 class="ag">' + OM.esc(g) + ' <span>' + L.length + '</span></h2><div class="agrid">' + L.map(function (m) {
         var tags = (m.poles || []).slice().sort(function (a, b) { return POLES.indexOf(a) - POLES.indexOf(b); }).map(function (p) { return '<span class="ptag p-' + (PK[p] || 'x') + '">' + OM.esc(p) + '</span>'; }).join('');
-        var rp = RK[m.role] ? '<span class="rpast p-' + PK[RK[m.role]] + '">' + OM.esc(OM.roleLabel[m.role]) + '</span>' : '';
+        var rp = RK[m.role] ? '<span class="rpast p-' + PK[RK[m.role]] + '">' + OM.esc(RS[m.role]) + '</span>' : '';
         return '<div class="mcard"><b>' + OM.esc(m.rp_name) + '</b><span class="gpast ' + (GK[m.grade || 'Arrancar'] || 'g7') + '">' + OM.esc(m.grade || 'Arrancar') + '</span>' + rp + (tags ? '<div class="ptags">' + tags + '</div>' : '<div class="ptags"><span class="pnone">Aucun pôle</span></div>') + '</div>';
       }).join('') + '</div>';
     });
