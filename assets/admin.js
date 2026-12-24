@@ -8,10 +8,10 @@
   function fr(s) { try { return new Date(s).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; } }
   function say(t, bad) { var m = $('adm-flash'); if (!m) return; m.textContent = t; m.className = 'adm-flash ' + (bad ? 'bad' : 'ok'); clearTimeout(msgT); msgT = setTimeout(function () { m.textContent = ''; m.className = 'adm-flash'; }, 4000); }
   function deny(t, b) { root.innerHTML = '<div class="gate"><h3>' + t + '</h3><p>' + b + '</p></div>'; }
-  if (!OM || !OM.enabled) return deny('Administration indisponible', 'La connexion n’est pas encore activée sur ce site.');
+  if (!OM || !OM.enabled) return deny('Direction indisponible', 'La connexion n’est pas encore activée sur ce site.');
   OM.ready.then(function () {
-    if (OM.state === 'out') { deny('Administration', 'Connecte-toi pour accéder à cette page.'); var b = d.createElement('button'); b.className = 'btn'; b.textContent = 'Se connecter avec Discord'; b.onclick = OM.openLogin; root.querySelector('.gate').appendChild(b); return; }
-    if (!OM.isResp()) return deny('Accès réservé', 'Cette page est réservée à l’administrateur et au responsable du Pôle pharmaceutique.');
+    if (OM.state === 'out') { deny('Direction de l’Ordre', 'Connecte-toi pour accéder à cette page.'); var b = d.createElement('button'); b.className = 'btn'; b.textContent = 'Se connecter avec Discord'; b.onclick = OM.openLogin; root.querySelector('.gate').appendChild(b); return; }
+    if (!OM.isResp()) return deny('Accès réservé', 'Cette page est réservée à la Direction de l’Ordre et au responsable du Pôle pharmaceutique.');
     if (!OM.isAdmin()) tab = 'rec';
     load();
   });
@@ -32,7 +32,7 @@
     var u = {};
     if (rq.kind === 'grade' && GRADES.indexOf(rq.value) >= 0) u.grade = rq.value;
     else if (rq.kind === 'pole' && POLES.indexOf(rq.value) >= 0) u.poles = (p.poles || []).filter(function (x) { return x !== rq.value; }).concat(rq.value);
-    else if (rq.kind === 'role' && RESP.indexOf(rq.value) >= 0 && p.role !== 'admin') u.role = rq.value;
+    else if (rq.kind === 'role' && RESP.indexOf(rq.value) >= 0) u.role = rq.value;
     else { say('Cette demande ne peut pas être appliquée.', true); return; }
     OM.sb.from('profiles').update(u).eq('id', p.id).then(function (r) {
       if (r && r.error) { say('Action impossible. Réessaie dans un instant.', true); return; }
@@ -56,12 +56,12 @@
     } else if (tab === 'mem') {
       var m = DATA.prof.filter(function (x) { return x.status !== 'pending'; });
       h = m.length ? m.map(function (p) {
-        var self = p.id === me, ro = p.status === 'approved' ? '<select data-a="role" data-id="' + esc(p.id) + '" aria-label="Rôle de ' + esc(p.rp_name) + '"' + (self ? ' disabled' : '') + '>' + OM.roleOrder.filter(function (r) { return r !== 'responsable' || p.role === 'responsable'; }).map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + OM.roleLabel[r] + '</option>'; }).join('') + '</select>' : '<span class="tagr">Accès refusé</span>';
+        var self = p.id === me, ro = p.status === 'approved' ? '<select data-a="role" data-id="' + esc(p.id) + '" aria-label="Rôle de ' + esc(p.rp_name) + '">' + OM.roleOrder.concat(p.role === 'admin' ? ['admin'] : []).filter(function (r) { return r !== 'responsable' || p.role === 'responsable'; }).map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + OM.roleLabel[r] + '</option>'; }).join('') + '</select>' : '<span class="tagr">Accès refusé</span>';
         var bt = self ? '<span class="mut">C’est toi</span>' : p.status === 'approved' ? '<button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Retirer l’accès</button>' : '<button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Rétablir</button>';
         var gr = p.status === 'approved' ? '<div class="agp"><label>Grade <select data-a="grade" data-id="' + esc(p.id) + '">' + GRADES.map(function (g) { return '<option' + ((p.grade || 'Arrancar') === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
-          '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div></div>' : '';
+          '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div><label class="chk dir"><input type="checkbox" data-a="dir" data-id="' + esc(p.id) + '"' + ((p.is_admin === true || p.role === 'admin') ? ' checked' : '') + (self ? ' disabled' : '') + '> Direction de l’Ordre (accès à la gestion du site)</label></div>' : '';
         var ck = p.status === 'approved' ? ' <span class="okc">✓ Actif</span>' : '';
-        var sv = saved[p.id] ? '<div class="saved">✓ Enregistré et actif : grade ' + esc(p.grade || 'Arrancar') + ' · rôle ' + esc(OM.roleLabel[p.role] || p.role) + ' · ' + ((p.poles || []).length ? esc(p.poles.join(', ')) : 'aucun pôle') + '</div>' : '';
+        var sv = saved[p.id] ? '<div class="saved">✓ Enregistré et actif : grade ' + esc(p.grade || 'Arrancar') + ' · rôle ' + esc(p.role === 'membre' ? 'Membre' : (OM.roleLabel[p.role] || p.role)) + (p.is_admin === true ? ' · Direction de l’Ordre' : '') + ' · ' + ((p.poles || []).length ? esc(p.poles.join(', ')) : 'aucun pôle') + '</div>' : '';
         return '<div class="arow"><div>' + who(p) + ck + '</div><div class="aact">' + ro + bt + '</div>' + gr + sv + '</div>';
       }).join('') : '<p class="empty">Aucun membre pour le moment.</p>';
     } else if (tab === 'rec') {
@@ -92,6 +92,8 @@
     if (g) { run(OM.sb.from('profiles').update({ grade: g.value }).eq('id', g.getAttribute('data-id')), 'Grade modifié.', g.getAttribute('data-id')); return; }
     var c = e.target.closest('input[data-a=pole]');
     if (c) { var box = c.closest('.apol'), v = [].slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); run(OM.sb.from('profiles').update({ poles: v }).eq('id', box.getAttribute('data-id')), 'Pôles modifiés.', box.getAttribute('data-id')); return; }
+    var dr = e.target.closest('input[data-a=dir]');
+    if (dr) { run(OM.sb.from('profiles').update({ is_admin: dr.checked }).eq('id', dr.getAttribute('data-id')), dr.checked ? 'Accès à la Direction accordé.' : 'Accès à la Direction retiré.', dr.getAttribute('data-id')); return; }
     var s = e.target.closest('select[data-a=role]'); if (!s) return;
     run(OM.sb.from('profiles').update({ role: s.value }).eq('id', s.getAttribute('data-id')), 'Rôle modifié.', s.getAttribute('data-id'));
   });

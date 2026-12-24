@@ -4,15 +4,15 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
   OM.esc = esc;
   OM.gradeKey = { 'Espada': 'g1', 'Privaron Espada': 'g2', 'Fraccion Principal': 'g3', 'Fraccion': 'g4', 'Menor confirmé': 'g5', 'Menor': 'g6', 'Arrancar': 'g7' };
-  OM.roleOrder = ['membre', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention', 'admin'];
-  OM.roleLabel = { membre: 'Membre', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Administrateur' };
+  OM.roleOrder = ['membre', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention'];
+  OM.roleLabel = { membre: 'Membre', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Direction de l’Ordre' };
   var lib = window.supabase;
   if (!C.url || !C.key || !lib || !lib.createClient) { OM.ready = Promise.resolve(OM); d.documentElement.classList.remove('om-lock'); return; }
   OM.enabled = true;
   var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   OM.isMember = function () { return OM.state === 'approved'; };
-  OM.isAdmin = function () { return OM.state === 'approved' && OM.profile && OM.profile.role === 'admin'; };
-  OM.isResp = function () { return OM.state === 'approved' && OM.profile && (OM.profile.role === 'admin' || OM.profile.role === 'resp_pharmaceutique'); };
+  OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
+  OM.isResp = function () { return OM.state === 'approved' && !!OM.profile && (OM.isAdmin() || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
     return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });
   };
@@ -89,14 +89,14 @@
     if (st === 'approved') {
       var gk = OM.gradeKey[p.grade || 'Arrancar'] || 'g7';
       b.innerHTML = '<span class="adot ' + gk + '"></span><span class="aname">' + esc(p.rp_name) + '</span>';
-      b.title = (p.grade || 'Arrancar') + ' · ' + (OM.roleLabel[p.role] || '');
+      b.title = (p.grade || 'Arrancar') + (p.role && p.role !== 'membre' ? ' · ' + (OM.roleLabel[p.role] || '') : '');
       b.setAttribute('aria-haspopup', 'true');
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         if (menu) { closeMenu(); return; }
         menu = d.createElement('div'); menu.className = 'amenu';
-        menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span class="amg"><i class="gpast ' + gk + '">' + esc(p.grade || 'Arrancar') + '</i>' + (p.role && p.role !== 'membre' ? '<em>' + esc(OM.roleLabel[p.role] || '') + '</em>' : '') + '</span></div>' +
-          '<a href="profil.html">Mon profil</a>' + (OM.isResp() ? '<a href="admin.html">Administration' + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
+        menu.innerHTML = '<div class="amenu-h"><b>' + esc(p.rp_name) + '</b><span class="amg"><i class="gpast ' + gk + '">' + esc(p.grade || 'Arrancar') + '</i>' + (p.role && p.role !== 'membre' && p.role !== 'admin' ? '<em>' + esc(OM.roleLabel[p.role] || '') + '</em>' : '') + (OM.isAdmin() ? '<em>Direction de l’Ordre</em>' : '') + '</span></div>' +
+          '<a href="profil.html">Mon profil</a>' + (OM.isResp() ? '<a href="admin.html">' + (OM.isAdmin() ? 'Direction de l’Ordre' : 'Recettes à valider') + badgeHtml() + '</a>' : '') + '<button type="button" id="am-lo">Se déconnecter</button>';
         box.appendChild(menu); menu.querySelector('#am-lo').addEventListener('click', OM.logout);
       });
     } else if (st === 'pending') { b.innerHTML = '<span class="adot w"></span><span class="aname">En attente</span>'; b.addEventListener('click', OM.openInfo); }
