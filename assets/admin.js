@@ -67,7 +67,7 @@
     } else if (tab === 'rec') {
       var pr = DATA.rec.filter(function (x) { return x.status === 'pending'; }), ap = DATA.rec.filter(function (x) { return x.status === 'approved'; });
       var card = function (r, pend) {
-        return '<div class="arow"><div><b>' + esc(r.nom) + '</b> <span class="mut">' + esc(r.categorie) + ' · par ' + esc(r.author_rp || '—') + ' · ' + fr(r.created_at) + '</span><br><span class="mut">Effet : ' + esc(r.effet) + '</span><br><span class="mut">' + (r.ingredients || []).map(esc).join(' · ') + '</span></div><div class="aact">' +
+        return '<div class="arow"><div><b>' + esc(r.nom) + '</b> <span class="mut">' + esc(OM.cat1(r.categorie)) + ' · par ' + esc(r.author_rp || '—') + ' · ' + fr(r.created_at) + '</span><br><span class="mut">Effet : ' + esc(r.effet) + '</span><br><span class="mut">' + (r.ingredients || []).map(esc).join(' · ') + '</span></div><div class="aact">' +
           (pend ? '<button class="btn" data-a="rok" data-id="' + r.id + '">Accepter</button><button class="btn alt" data-a="rdel" data-id="' + r.id + '">Refuser</button>' : '<button class="btn alt" data-a="rdel" data-id="' + r.id + '">Supprimer</button>') + '</div></div>';
       };
       h = '<h3 class="asub">À valider</h3>' + (pr.length ? pr.map(function (r) { return card(r, true); }).join('') : '<p class="empty">Aucune recette en attente.</p>') + '<h3 class="asub">Dans le livre</h3>' + (ap.length ? ap.map(function (r) { return card(r, false); }).join('') : '<p class="empty">Le livre est vide.</p>');

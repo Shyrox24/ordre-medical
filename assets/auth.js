@@ -11,7 +11,8 @@
   OM.enabled = true;
   var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   OM.isMember = function () { return OM.state === 'approved'; };
-  OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
+  OM.cat1 = function (c) { return ({ Infusions: 'Infusion', 'Médicaments': 'Médicament', 'Remèdes': 'Remède', Seringues: 'Seringue', Vaccins: 'Vaccin' })[c] || c; };
+OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
   OM.isResp = function () { return OM.state === 'approved' && !!OM.profile && (OM.isAdmin() || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
     return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });
