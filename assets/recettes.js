@@ -115,14 +115,31 @@
         });
       };
       /* la quantité est dans une petite case à gauche de l'ingrédient : on la découpe et on la lit seule */
-      var qtyCanvas = function (cv, g) {
-        var sx = Math.max(0, g.x0 - 7.6 * g.H), sw = 2.3 * g.H, cy = (g.y0 + g.y1) / 2, sy = Math.max(0, cy - 0.7 * g.H), sh = 1.9 * g.H, K = 3, M = 30;
-        var c = document.createElement('canvas'); c.width = Math.round(sw * K) + 2 * M; c.height = Math.round(sh * K) + 2 * M;
-        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-        x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, M, M, Math.round(sw * K), Math.round(sh * K));
-        var d = x.getImageData(0, 0, c.width, c.height), px = d.data, i, v;
-        for (i = 0; i < px.length; i += 4) { v = px[i] < 150 ? 0 : 255; px[i] = px[i + 1] = px[i + 2] = v; }
-        x.putImageData(d, 0, 0); return c;
+      var qtyRuns = function (f) {
+        var o = [], s = -1, i;
+        for (i = 0; i < f.length; i++) { if (f[i] && s < 0) s = i; if (!f[i] && s >= 0) { o.push([s, i - 1]); s = -1; } }
+        if (s >= 0) o.push([s, f.length - 1]); return o;
+      };
+      var qtyCanvas = function (cv, g, thr) {
+        var K = 3, M = 30, sx = Math.max(0, g.x0 - 9.8 * g.H), sw = 5.2 * g.H, cy = (g.y0 + g.y1) / 2, sy = Math.max(0, cy - 1.6 * g.H), sh = 3.2 * g.H;
+        var w = Math.max(10, Math.round(sw * K)), h = Math.max(10, Math.round(sh * K));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, 0, 0, w, h);
+        var px = x.getImageData(0, 0, w, h).data, ink = [], i, j, rc = [], cc = [];
+        for (j = 0; j < h; j++) { rc.push(0); for (i = 0; i < w; i++) { var d = px[(j * w + i) * 4] < thr ? 1 : 0; ink.push(d); rc[j] += d; if (!cc[i]) cc[i] = 0; cc[i] += d; } }
+        /* on retire le cadre de la case (lignes et colonnes presque pleines), puis ses coins */
+        var cols = qtyRuns(cc.map(function (n) { return n > 0.45 * h; })), rows = qtyRuns(rc.map(function (n) { return n > 0.45 * w; }));
+        var x1 = 0, x2 = w, y1 = 0, y2 = h;
+        if (cols.length >= 2) { x1 = cols[0][1] + 1; x2 = cols[cols.length - 1][0]; }
+        if (rows.length >= 2) { y1 = rows[0][1] + 1; y2 = rows[rows.length - 1][0]; }
+        if (x2 - x1 < 10 || y2 - y1 < 10) { x1 = 0; x2 = w; y1 = 0; y2 = h; }
+        var iw = x2 - x1, ih = y2 - y1; x1 += Math.round(iw * 0.15); x2 -= Math.round(iw * 0.15); y1 += Math.round(ih * 0.2); y2 -= Math.round(ih * 0.2);
+        var ow = Math.max(4, x2 - x1), oh = Math.max(4, y2 - y1);
+        var o = document.createElement('canvas'); o.width = ow + 2 * M; o.height = oh + 2 * M;
+        var y = o.getContext('2d'), im = y.createImageData(o.width, o.height), q = im.data, p, on;
+        for (p = 0; p < q.length; p += 4) { q[p] = q[p + 1] = q[p + 2] = 255; q[p + 3] = 255; }
+        for (j = 0; j < oh; j++) for (i = 0; i < ow; i++) { on = ink[(y1 + j) * w + (x1 + i)]; if (on) { p = ((j + M) * o.width + (i + M)) * 4; q[p] = q[p + 1] = q[p + 2] = 0; } }
+        y.putImageData(im, 0, 0); return o;
       };
       var scanRun = function (file) {
         busy = true; inImg.disabled = true; say('Chargement du lecteur… la première fois, cela peut prendre une minute.', false);
@@ -137,9 +154,15 @@
           if (!res.nom && !res.effet && !res.ings.length) throw new Error('vide');
           if (res.ings.length) seq = wk.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'xX×0123456789' });
           res.ings.forEach(function (g) {
-            seq = seq.then(function () { return wk.recognize(qtyCanvas(cv, g)); }).then(function (q) {
-              var n = (q.data.text || '').replace(/[^0-9]/g, ''); g.qty = n && n.length < 3 ? parseInt(n, 10) : 0;
+            var votes = {};
+            [[150, '7'], [180, '7'], [150, '8'], [180, '8'], [150, '10']].forEach(function (t) {
+              seq = seq.then(function () {
+                return wk.setParameters({ tessedit_pageseg_mode: t[1] }).then(function () { return wk.recognize(qtyCanvas(cv, g, t[0])); }).then(function (q) {
+                  var n = (q.data.text || '').replace(/[^0-9]/g, ''); if (n && n.length < 3) votes[n] = (votes[n] || 0) + 1;
+                });
+              });
             });
+            seq = seq.then(function () { var best = 0, bn = 0; Object.keys(votes).forEach(function (k) { if (votes[k] > best) { best = votes[k]; bn = parseInt(k, 10); } }); g.qty = bn; });
           });
           return seq.then(function () { return wk.setParameters({ tessedit_pageseg_mode: '4', tessedit_char_whitelist: '' }); }).then(function () { return res; });
         }).then(function (res) {
