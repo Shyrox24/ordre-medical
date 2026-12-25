@@ -12,6 +12,23 @@
   var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   OM.isMember = function () { return OM.state === 'approved'; };
   OM.cat1 = function (c) { return ({ Infusions: 'Infusion', 'Médicaments': 'Médicament', 'Remèdes': 'Remède', Seringues: 'Seringue', Vaccins: 'Vaccin' })[c] || c; };
+OM.chatRead = function () { try { return JSON.parse(localStorage.getItem('om_chat_' + OM.profile.id)) || {}; } catch (e) { return {}; } };
+OM.chatMark = function (k, id) { try { var m = OM.chatRead(); if (id > (m[k] || 0)) { m[k] = id; localStorage.setItem('om_chat_' + OM.profile.id, JSON.stringify(m)); } } catch (e) {} };
+OM.chatUnread = function () {
+  return OM.sb.from('messages').select('id,channel,user_id').order('id', { ascending: false }).limit(300).then(function (r) {
+    var rows = (r && r.data) || [], rd = OM.chatRead(), out = {}, mx = {}, me = OM.profile.id;
+    rows.forEach(function (x) { if (!mx[x.channel] || x.id > mx[x.channel]) mx[x.channel] = x.id; });
+    Object.keys(mx).forEach(function (k) { if (rd[k] === undefined) OM.chatMark(k, mx[k]); });
+    rd = OM.chatRead();
+    rows.forEach(function (x) { if (x.user_id !== me && x.id > (rd[x.channel] || 0)) out[x.channel] = (out[x.channel] || 0) + 1; });
+    return out;
+  }).catch(function () { return {}; });
+};
+OM.chatBadge = function (n) {
+  var a = document.querySelector('.menu a[data-f=discussion]'); if (!a) return;
+  var o = a.querySelector('.nbadge'); if (o) o.remove();
+  if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Messages non lus'; a.appendChild(s); }
+};
 OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
   OM.isResp = function () { return OM.state === 'approved' && !!OM.profile && (OM.isAdmin() || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
@@ -139,7 +156,7 @@ OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM
   }
   function lock() {
     var h = d.documentElement;
-    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); return; }
+    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); if (d.body.getAttribute('data-page') !== 'discussion') OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); return; }
     var st = OM.state, p = OM.profile || {}, t, b;
     if (st === 'pending') { t = '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'; b = ['Se déconnecter', OM.logout]; }
     else if (st === 'refused') { t = '<h2>Accès refusé</h2><p>Ton accès n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'; b = ['Se déconnecter', OM.logout]; }
