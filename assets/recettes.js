@@ -160,7 +160,7 @@
             var votes = {};
             [[150, '7', 1], [180, '7', 1], [150, '8', 1], [150, '7', 0.9], [150, '7', 1.1], [180, '7', 0.9], [180, '7', 1.1], [150, '10', 1], [120, '7', 1]].forEach(function (t) {
               seq = seq.then(function () {
-                var cvq = qtyCanvas(cv, g, t[0], res.hx, t[2]); if (!g.dbg) g.dbg = cvq;
+                var cvq = qtyCanvas(cv, g, t[0], res.hx, t[2]);
                 return wk.setParameters({ tessedit_pageseg_mode: t[1] }).then(function () { return wk.recognize(cvq); }).then(function (q) {
                   var n = (q.data.text || '').replace(/[^0-9]/g, ''); if (n && n.length < 3) votes[n] = (votes[n] || 0) + 1;
                 });
@@ -175,8 +175,6 @@
           var sel = $('r-cat'), ph = sel.querySelector('option[value=""]');
           if (res.cat) { if (ph) ph.remove(); sel.value = res.cat; }
           else { if (!ph) { ph = document.createElement('option'); ph.value = ''; ph.textContent = '— Choisis la catégorie —'; sel.insertBefore(ph, sel.firstChild); } sel.value = ''; }
-          var dbgBox = $('r-dbg'); if (dbgBox) dbgBox.innerHTML = '';
-          res.ings.forEach(function (g) { if (!g.qty && g.dbg && dbgBox) { g.dbg.style.cssText = 'height:48px;width:auto;border:1px solid #888;margin:6px 8px 0 0;background:#fff'; dbgBox.appendChild(g.dbg); } });
           var miss = res.ings.filter(function (g) { return !g.qty; }).map(function (g) { return g.name; });
           say('Lecture terminée. Relis chaque champ avant d’envoyer' + (res.cat ? '' : ' et choisis la catégorie') + (miss.length ? '. Quantité non lue pour : ' + miss.join(', ') : '') + '.', false);
         }).catch(function (e) {
