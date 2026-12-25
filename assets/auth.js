@@ -46,6 +46,7 @@ OM.chatLive = function () {
   } catch (e) {}
 };
 OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
+  OM.canAddRecipe = function () { var p = OM.profile; return OM.state === 'approved' && !!p && (OM.isAdmin() || p.role === 'resp_pharmaceutique' || (p.poles || []).indexOf('Pôle pharmaceutique') >= 0); };
   OM.isResp = function () { return OM.state === 'approved' && !!OM.profile && (OM.isAdmin() || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
     return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });

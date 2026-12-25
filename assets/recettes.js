@@ -290,10 +290,12 @@
   }
   function loadDb() {
     var OM = window.OM, fr = function (s) { try { return new Date(s).toLocaleDateString('fr-FR'); } catch (e) { return ''; } };
-    var lead = document.querySelector('#sec-form .lead'); if (lead) lead.textContent = 'Remplis la fiche et envoie-la. Elle apparaîtra dans le livre une fois validée.';
-    var box = $('r-box'); if (box) box.remove();
-    var rst = $('r-rst'); if (rst) rst.addEventListener('click', function () { setTimeout(prepForm, 0); });
-    prepForm();
+    if (OM.canAddRecipe()) {
+      var lead = document.querySelector('#sec-form .lead'); if (lead) lead.textContent = 'Remplis la fiche et envoie-la. Elle apparaîtra dans le livre une fois validée.';
+      var box = $('r-box'); if (box) box.remove();
+      var rst = $('r-rst'); if (rst) rst.addEventListener('click', function () { setTimeout(prepForm, 0); });
+      prepForm();
+    } else { var sf = $('sec-form'); if (sf) sf.remove(); }
     Promise.all([OM.sb.from('recipes').select('*').eq('status', 'approved').order('created_at', { ascending: true }), jget('ingredients.json', {})]).then(function (res) {
       var rows = (res[0] && res[0].data) || [];
       data = rows.map(function (r) { return { nom: r.nom, categorie: r.categorie, effet: r.effet, description: r.description || '', ingredients: r.ingredients || [], auteur: r.author_rp || '', date: fr(r.created_at) }; });
