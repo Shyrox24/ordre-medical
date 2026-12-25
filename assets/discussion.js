@@ -98,7 +98,7 @@
       var day = new Date(m.created_at).toDateString();
       if (day !== lastDay) { h += '<div class="dday"><span>' + esc(dayLabel(m.created_at)) + '</span></div>'; lastDay = day; last = null; }
       var grp = last && last.user_id === m.user_id && (new Date(m.created_at) - new Date(last.created_at)) < 5 * 6e4;
-      var can = m.user_id === me.id || OM.isAdmin();
+      var can = OM.isAdmin();
       var del = can ? (confirmId === m.id ? '<button type="button" class="dx sure" data-x="' + m.id + '">Confirmer la suppression</button>' : '<button type="button" class="dx" data-x="' + m.id + '" aria-label="Supprimer ce message">Supprimer</button>') : '';
       var img = m.image_path ? (urls[m.image_path] ? '<a href="' + esc(urls[m.image_path]) + '" target="_blank" rel="noopener"><img class="dimg" src="' + esc(urls[m.image_path]) + '" alt="Image envoyée par ' + esc(m.rp_name || '') + '" loading="lazy"></a>' : '<span class="mut">Image indisponible</span>') : '';
       var body = m.body ? '<div class="dtxt">' + esc(m.body).replace(/\n/g, '<br>') + '</div>' : '';
