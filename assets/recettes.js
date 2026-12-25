@@ -73,12 +73,12 @@
           y0: Math.min.apply(null, k.map(function (x) { return x.bbox.y0; })), y1: Math.max.apply(null, k.map(function (x) { return x.bbox.y1; })) };
       }
       function scanParse(data) {
-        var P = (data.paragraphs || []).map(function (p) { return { t: scanClean(p.text), lines: p.lines || [] }; }).filter(function (p) { return p.t; });
-        var out = { nom: '', effet: '', desc: '', ings: [] }, s = 0, st = 1, i, p, m;
+        var P = (data.paragraphs || []).map(function (p) { return { t: scanClean(p.text), lines: p.lines || [], bbox: p.bbox }; }).filter(function (p) { return p.t; });
+        var out = { nom: '', effet: '', desc: '', ings: [], hx: 0 }, s = 0, st = 1, i, p, m;
         P.forEach(function (q, n) { if (!s && /^recette\W*$/i.test(q.t)) s = n + 1; });
         for (i = s; i < P.length; i++) {
           p = P[i];
-          if (/^ingr[ée]dients?\W*$/i.test(p.t)) { st = 3; continue; }
+          if (/^ingr[ée]dients?\W*$/i.test(p.t)) { st = 3; out.hx = p.bbox ? p.bbox.x0 : (p.lines[0] && p.lines[0].bbox ? p.lines[0].bbox.x0 : 0); continue; }
           if (st === 3) {
             if (/^pr[ée]parer\b/i.test(p.t) || /^[«"“]/.test(p.t)) break;
             p.lines.forEach(function (l) { var g = scanIng(l); if (g) out.ings.push(g); });
@@ -120,19 +120,22 @@
         for (i = 0; i < f.length; i++) { if (f[i] && s < 0) s = i; if (!f[i] && s >= 0) { o.push([s, i - 1]); s = -1; } }
         if (s >= 0) o.push([s, f.length - 1]); return o;
       };
-      var qtyCanvas = function (cv, g, thr) {
-        var K = 3, M = 30, sx = Math.max(0, g.x0 - 9.8 * g.H), sw = 5.2 * g.H, cy = (g.y0 + g.y1) / 2, sy = Math.max(0, cy - 1.6 * g.H), sh = 3.2 * g.H;
+      var qtyCanvas = function (cv, g, thr, hx, mult) {
+        /* D = distance entre le bord gauche de la liste et le début du nom : la case est dans le premier demi D */
+        var D = (hx > 0 && g.x0 - hx > 40 ? g.x0 - hx : 9.2 * g.H) * mult, left = hx > 0 && g.x0 - hx > 40 ? hx : g.x0 - 9.2 * g.H;
+        var K = 3, M = 30, sx = Math.max(0, left - 0.03 * D), sw = 0.52 * D, cy = (g.y0 + g.y1) / 2, sy = Math.max(0, cy - 0.3 * D), sh = 0.6 * D;
         var w = Math.max(10, Math.round(sw * K)), h = Math.max(10, Math.round(sh * K));
         var c = document.createElement('canvas'); c.width = w; c.height = h;
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, 0, 0, w, h);
-        var px = x.getImageData(0, 0, w, h).data, ink = [], i, j, rc = [], cc = [];
-        for (j = 0; j < h; j++) { rc.push(0); for (i = 0; i < w; i++) { var d = px[(j * w + i) * 4] < thr ? 1 : 0; ink.push(d); rc[j] += d; if (!cc[i]) cc[i] = 0; cc[i] += d; } }
+        var px = x.getImageData(0, 0, w, h).data, ink = [], i, j, rc = [], cc = [], d;
+        for (i = 0; i < w; i++) cc.push(0);
+        for (j = 0; j < h; j++) { rc.push(0); for (i = 0; i < w; i++) { d = px[(j * w + i) * 4] < thr ? 1 : 0; ink.push(d); rc[j] += d; cc[i] += d; } }
         /* on retire le cadre de la case (lignes et colonnes presque pleines), puis ses coins */
-        var cols = qtyRuns(cc.map(function (n) { return n > 0.45 * h; })), rows = qtyRuns(rc.map(function (n) { return n > 0.45 * w; }));
+        var cols = qtyRuns(cc.map(function (n) { return n > 0.3 * h; })), rows = qtyRuns(rc.map(function (n) { return n > 0.55 * w; }));
         var x1 = 0, x2 = w, y1 = 0, y2 = h;
         if (cols.length >= 2) { x1 = cols[0][1] + 1; x2 = cols[cols.length - 1][0]; }
         if (rows.length >= 2) { y1 = rows[0][1] + 1; y2 = rows[rows.length - 1][0]; }
-        if (x2 - x1 < 10 || y2 - y1 < 10) { x1 = 0; x2 = w; y1 = 0; y2 = h; }
+        if (x2 - x1 < 10 || y2 - y1 < 10) { x1 = Math.round(w * 0.1); x2 = Math.round(w * 0.9); y1 = Math.round(h * 0.15); y2 = Math.round(h * 0.85); }
         var iw = x2 - x1, ih = y2 - y1; x1 += Math.round(iw * 0.15); x2 -= Math.round(iw * 0.15); y1 += Math.round(ih * 0.2); y2 -= Math.round(ih * 0.2);
         var ow = Math.max(4, x2 - x1), oh = Math.max(4, y2 - y1);
         var o = document.createElement('canvas'); o.width = ow + 2 * M; o.height = oh + 2 * M;
@@ -155,9 +158,10 @@
           if (res.ings.length) seq = wk.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'xX×0123456789' });
           res.ings.forEach(function (g) {
             var votes = {};
-            [[150, '7'], [180, '7'], [150, '8'], [180, '8'], [150, '10']].forEach(function (t) {
+            [[150, '7', 1], [180, '7', 1], [150, '8', 1], [150, '7', 0.9], [150, '7', 1.1], [180, '7', 0.9], [180, '7', 1.1], [150, '10', 1], [120, '7', 1]].forEach(function (t) {
               seq = seq.then(function () {
-                return wk.setParameters({ tessedit_pageseg_mode: t[1] }).then(function () { return wk.recognize(qtyCanvas(cv, g, t[0])); }).then(function (q) {
+                var cvq = qtyCanvas(cv, g, t[0], res.hx, t[2]); if (!g.dbg) g.dbg = cvq;
+                return wk.setParameters({ tessedit_pageseg_mode: t[1] }).then(function () { return wk.recognize(cvq); }).then(function (q) {
                   var n = (q.data.text || '').replace(/[^0-9]/g, ''); if (n && n.length < 3) votes[n] = (votes[n] || 0) + 1;
                 });
               });
@@ -171,6 +175,8 @@
           var sel = $('r-cat'), ph = sel.querySelector('option[value=""]');
           if (res.cat) { if (ph) ph.remove(); sel.value = res.cat; }
           else { if (!ph) { ph = document.createElement('option'); ph.value = ''; ph.textContent = '— Choisis la catégorie —'; sel.insertBefore(ph, sel.firstChild); } sel.value = ''; }
+          var dbgBox = $('r-dbg'); if (dbgBox) dbgBox.innerHTML = '';
+          res.ings.forEach(function (g) { if (!g.qty && g.dbg && dbgBox) { g.dbg.style.cssText = 'height:48px;width:auto;border:1px solid #888;margin:6px 8px 0 0;background:#fff'; dbgBox.appendChild(g.dbg); } });
           var miss = res.ings.filter(function (g) { return !g.qty; }).map(function (g) { return g.name; });
           say('Lecture terminée. Relis chaque champ avant d’envoyer' + (res.cat ? '' : ' et choisis la catégorie') + (miss.length ? '. Quantité non lue pour : ' + miss.join(', ') : '') + '.', false);
         }).catch(function (e) {
