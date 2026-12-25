@@ -12,7 +12,7 @@
   }
   function submitDb(v) {
     var btn = f.querySelector('[type=submit]'); btn.disabled = true;
-    var ings = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').trim(); }).filter(Boolean);
+    var ings = v.ing.split(/\n+/).map(function (x) { return x.replace(/^[-•*\s]+/, '').replace(/^(\d+)\s*[x×]\s*(?=\S)/i, '$1x ').trim(); }).filter(Boolean);
     window.OM.sb.from('recipes').insert({ nom: v.nom, categorie: v.cat, effet: v.effet, description: v.desc || null, ingredients: ings }).then(function (r) {
       btn.disabled = false;
       if (r.error) { showMsg('La recette n’a pas pu être envoyée. Réessaie dans un instant.', true); return; }
@@ -194,7 +194,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
   var single = function () { return window.innerWidth <= 800; };
   function ing(s) {
-    var m = /^\s*(?:(\d+)\s*[x×]|[x×]\s*(\d+)|(\d+))\s+(.+)$/i.exec(s), nm = m ? m[4] : s, ic = ICONS[key(nm)];
+    var m = /^\s*(?:(\d+)\s*[x×]\s*|[x×]\s*(\d+)\s+|(\d+)\s+)(.+)$/i.exec(s), nm = m ? m[4] : s, ic = ICONS[key(nm)];
     return '<li>' + (m ? '<span class="qty">x' + (m[1] || m[2] || m[3]) + '</span>' : '') +
       (ic ? '<img class="ico" src="' + esc(ic) + '" alt="" loading="lazy">' : '') + '<span class="in">' + esc(nm) + '</span></li>';
   }
