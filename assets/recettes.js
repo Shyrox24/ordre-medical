@@ -93,7 +93,7 @@
         out.ings.forEach(function (g) { g.H = hm; });
         var low = out.nom.toLowerCase();
         out.nom = scanCap(low);
-        out.cat = /seringue/.test(low) ? 'Seringues' : /vaccin/.test(low) ? 'Vaccins' : /infusion/.test(low) ? 'Infusions' : /rem[èe]de/.test(low) ? 'Remèdes' : /m[ée]dicament/.test(low) ? 'Médicaments' : '';
+        out.cat = /seringue/.test(low) ? 'Seringues' : /vaccin/.test(low) ? 'Vaccins' : /protection/.test(low) ? 'Protections' : /infusion/.test(low) ? 'Infusions' : /rem[èe]de/.test(low) ? 'Remèdes' : /m[ée]dicament/.test(low) ? 'Médicaments' : '';
         return out;
       }
       /*SCAN-PARSE-END*/
