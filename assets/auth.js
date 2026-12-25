@@ -11,7 +11,7 @@
   OM.enabled = true;
   var sb = OM.sb = lib.createClient(C.url, C.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   OM.isMember = function () { return OM.state === 'approved'; };
-  OM.cat1 = function (c) { return ({ Infusions: 'Infusion', 'Médicaments': 'Médicament', 'Protections: 'Protection', 'Remèdes': 'Remède', Seringues: 'Seringue', Vaccins: 'Vaccin' })[c] || c; };
+  OM.cat1 = function (c) { return ({ Infusions: 'Infusion', 'Médicaments': 'Médicament', Protections: 'Protection', 'Remèdes': 'Remède', Seringues: 'Seringue', Vaccins: 'Vaccin' })[c] || c; };
 OM.chatRead = function () { try { return JSON.parse(localStorage.getItem('om_chat_' + OM.profile.id)) || {}; } catch (e) { return {}; } };
 OM.chatMark = function (k, id) { try { var m = OM.chatRead(); if (id > (m[k] || 0)) { m[k] = id; localStorage.setItem('om_chat_' + OM.profile.id, JSON.stringify(m)); } } catch (e) {} };
 OM.chatUnread = function () {
