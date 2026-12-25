@@ -62,7 +62,8 @@
           '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div><label class="chk dir"><input type="checkbox" data-a="dir" data-id="' + esc(p.id) + '"' + ((p.is_admin === true || p.role === 'admin') ? ' checked' : '') + (self ? ' disabled' : '') + '> Direction de l’Ordre (accès à la gestion du site)</label></div>' : '';
         var ck = p.status === 'approved' ? ' <span class="okc">✓ Actif</span>' : '';
         var sv = saved[p.id] ? '<div class="saved">✓ Enregistré et actif : grade ' + esc(p.grade || 'Arrancar') + ' · rôle ' + esc(p.role === 'membre' ? 'Membre' : (OM.roleLabel[p.role] || p.role)) + (p.is_admin === true ? ' · Direction de l’Ordre' : '') + ' · ' + ((p.poles || []).length ? esc(p.poles.join(', ')) : 'aucun pôle') + '</div>' : '';
-        return '<div class="arow"><div>' + who(p) + ck + '</div><div class="aact">' + ro + bt + '</div>' + gr + sv + '</div>';
+        var vb = p.status === 'approved' ? '<div class="avalid" hidden><span>Modifications pas encore validées</span><div class="aact"><button class="btn" data-a="mval" data-id="' + esc(p.id) + '">Valider</button><button class="btn alt" data-a="mcan" data-id="' + esc(p.id) + '">Annuler</button></div></div>' : '';
+        return '<div class="arow" data-mid="' + esc(p.id) + '"><div>' + who(p) + ck + '</div><div class="aact">' + ro + bt + '</div>' + gr + vb + sv + '</div>';
       }).join('') : '<p class="empty">Aucun membre pour le moment.</p>';
     } else if (tab === 'rec') {
       var pr = DATA.rec.filter(function (x) { return x.status === 'pending'; }), ap = DATA.rec.filter(function (x) { return x.status === 'approved'; });
@@ -79,22 +80,43 @@
   function draw() { root.innerHTML = tabs() + '<p class="adm-flash" id="adm-flash" role="status" aria-live="polite"></p><div class="apanel">' + panel() + '</div>'; }
   root.addEventListener('click', function (e) {
     var t = e.target.closest('[data-t]'); if (t) { tab = t.getAttribute('data-t'); draw(); return; }
-    var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), sb = OM.sb; b.disabled = true;
-    if (a === 'ok') run(sb.from('profiles').update({ status: 'approved' }).eq('id', id), 'Accès accordé.', id);
+    var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), sb = OM.sb; if (a === 'mcan') { resetCard(b.closest('.arow'), id); return; }
+    b.disabled = true;
+    if (a === 'mval') saveMember(b.closest('.arow'), id);
+    else if (a === 'ok') run(sb.from('profiles').update({ status: 'approved' }).eq('id', id), 'Accès accordé.', id);
     else if (a === 'no') run(sb.from('profiles').update({ status: 'refused' }).eq('id', id), 'Accès retiré.', id);
     else if (a === 'qno') run(sb.from('requests').update({ status: 'refused' }).eq('id', id), 'Demande refusée.');
     else if (a === 'qok') applyReq(id);
     else if (a === 'rok') run(sb.from('recipes').update({ status: 'approved' }).eq('id', id), 'Recette ajoutée au livre.');
     else if (a === 'rdel') run(sb.from('recipes').delete().eq('id', id), 'Recette supprimée.');
   });
+  function memberOf(id) { return DATA.prof.filter(function (x) { return x.id === id; })[0]; }
+  function readCard(card) {
+    var o = { role: card.querySelector('select[data-a=role]').value, grade: card.querySelector('select[data-a=grade]').value,
+      poles: [].slice.call(card.querySelectorAll('input[data-a=pole]:checked')).map(function (i) { return i.value; }) }, d = card.querySelector('input[data-a=dir]');
+    if (d && !d.disabled) o.is_admin = d.checked;
+    return o;
+  }
+  function same(card, id) {
+    var p = memberOf(id), o = readCard(card); if (!p) return true;
+    return o.role === p.role && o.grade === (p.grade || 'Arrancar') && o.poles.slice().sort().join('|') === (p.poles || []).slice().sort().join('|') && (o.is_admin === undefined || o.is_admin === (p.is_admin === true || p.role === 'admin'));
+  }
+  function resetCard(card, id) {
+    var p = memberOf(id); if (!card || !p) return;
+    card.querySelector('select[data-a=role]').value = p.role; card.querySelector('select[data-a=grade]').value = p.grade || 'Arrancar';
+    [].forEach.call(card.querySelectorAll('input[data-a=pole]'), function (i) { i.checked = (p.poles || []).indexOf(i.value) >= 0; });
+    var d = card.querySelector('input[data-a=dir]'); if (d) d.checked = p.is_admin === true || p.role === 'admin';
+    card.querySelector('.avalid').hidden = true; card.classList.remove('dirty'); say('Modifications annulées.');
+  }
+  function saveMember(card, id) {
+    var o = readCard(card), p = memberOf(id);
+    if (p && p.role === 'admin' && o.role !== 'admin' && o.is_admin === undefined) o.is_admin = true;
+    run(OM.sb.from('profiles').update(o).eq('id', id), 'Modifications validées : elles sont actives sur le site.', id);
+  }
   root.addEventListener('change', function (e) {
-    var g = e.target.closest('select[data-a=grade]');
-    if (g) { run(OM.sb.from('profiles').update({ grade: g.value }).eq('id', g.getAttribute('data-id')), 'Grade modifié.', g.getAttribute('data-id')); return; }
-    var c = e.target.closest('input[data-a=pole]');
-    if (c) { var box = c.closest('.apol'), v = [].slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); run(OM.sb.from('profiles').update({ poles: v }).eq('id', box.getAttribute('data-id')), 'Pôles modifiés.', box.getAttribute('data-id')); return; }
-    var dr = e.target.closest('input[data-a=dir]');
-    if (dr) { run(OM.sb.from('profiles').update({ is_admin: dr.checked }).eq('id', dr.getAttribute('data-id')), dr.checked ? 'Accès à la Direction accordé.' : 'Accès à la Direction retiré.', dr.getAttribute('data-id')); return; }
-    var s = e.target.closest('select[data-a=role]'); if (!s) return;
-    run(OM.sb.from('profiles').update({ role: s.value }).eq('id', s.getAttribute('data-id')), 'Rôle modifié.', s.getAttribute('data-id'));
+    var card = e.target.closest('[data-mid]'); if (!card || !e.target.closest('[data-a=role],[data-a=grade],[data-a=pole],[data-a=dir]')) return;
+    var id = card.getAttribute('data-mid'), ch = !same(card, id);
+    card.querySelector('.avalid').hidden = !ch; card.classList.toggle('dirty', ch);
+    say(ch ? 'Modification pas encore validée : clique sur « Valider » pour l’appliquer.' : '');
   });
 })();

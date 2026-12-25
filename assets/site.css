@@ -391,3 +391,6 @@ html.om-lock body{background:#110D0C}
 .amg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.amg i{font-style:normal}.amg em{font-style:normal;font-size:13px;color:var(--mut)}
 .rpast[class*=" p-"]{background:var(--pc);color:var(--pt);border-color:transparent;font-weight:600}
 .chk.dir{flex:1 1 100%;margin-top:2px;padding-top:8px;border-top:1px dotted var(--line)}
+.arow.dirty{border-color:var(--ac,#C0392B);box-shadow:0 0 0 1px var(--ac,#C0392B)}
+.avalid{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;flex:1 1 100%;margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(192,57,43,.14);font-size:14px}
+.avalid[hidden]{display:none}
