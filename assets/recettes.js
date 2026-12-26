@@ -206,6 +206,11 @@
     pages = [{ t: 'toc' }];
     data.forEach(function (r, i) { if (matches(r)) pages.push({ t: 'rec', i: i }); });
   }
+  function wrapPg(el) {
+    var n = el.querySelector('.pno'), w = document.createElement('div'); w.className = 'pgin';
+    while (el.firstChild) w.appendChild(el.firstChild);
+    el.appendChild(w); if (n) el.appendChild(n);
+  }
   function pageHtml(p, n) {
     if (!p) return '<div class="blankpg"></div>';
     var num = '<div class="pno">' + n + '</div>';
@@ -242,8 +247,8 @@
     if (closed) { $('bk-prev').disabled = true; $('bk-next').disabled = !pages.length; $('bk-count').textContent = 'Couverture'; return; }
     var n = total(); sp = Math.max(0, Math.min(sp, n - 1)); var s = single();
     var a = s ? sp : sp * 2, b = a + 1;
-    pgL.innerHTML = pageHtml(pages[a], a + 1);
-    pgR.innerHTML = s ? '' : pageHtml(pages[b], b + 1); pgR.hidden = s;
+    pgL.innerHTML = pageHtml(pages[a], a + 1); wrapPg(pgL);
+    pgR.innerHTML = s ? '' : pageHtml(pages[b], b + 1); wrapPg(pgR); pgR.hidden = s;
     $('book').classList.toggle('one', s);
     [pgL, pgR].forEach(function (el) { el.classList.remove('flip-n', 'flip-p'); });
     if (dir) { void pgL.offsetWidth; [pgL, pgR].forEach(function (el) { el.classList.add(dir > 0 ? 'flip-n' : 'flip-p'); }); }
