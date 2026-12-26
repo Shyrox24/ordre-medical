@@ -165,16 +165,20 @@ OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM
   function loadContent() {
     var host = $('om-content'); if (!host) return;
     var slug = d.body.getAttribute('data-page');
+    if (slug === 'formation' && !OM.canSeeCourses()) {
+      host.innerHTML = '<div class="gate" style="margin:40px auto"><h3>Page réservée</h3><p>La formation est réservée à la Direction de l’Ordre et aux formateurs.</p></div>';
+      d.dispatchEvent(new Event('om:content')); return;
+    }
     sb.from('pages').select('html').eq('slug', slug).maybeSingle().then(function (r) {
       if (r.error || !r.data) host.innerHTML = '<div class="gate" style="margin:40px auto"><h3>Page indisponible</h3><p>Réessaie dans quelques instants.</p></div>';
-      else { host.innerHTML = r.data.html; welcome(); }
+      else { host.innerHTML = r.data.html; welcome(); if (!OM.canSeeCourses()) host.querySelectorAll('a[href="formation.html"]').forEach(function (a) { a.remove(); }); }
       d.dispatchEvent(new Event('om:content'));
       if (location.hash) { var t = d.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) t.scrollIntoView(); }
     }, function () { d.dispatchEvent(new Event('om:content')); });
   }
   function lock() {
     var h = d.documentElement;
-    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
+    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours],.menu a[data-f=formation]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
     var st = OM.state, p = OM.profile || {}, t, b;
     if (st === 'pending') { t = '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'; b = ['Se déconnecter', OM.logout]; }
     else if (st === 'refused') { t = '<h2>Accès refusé</h2><p>Ton accès n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'; b = ['Se déconnecter', OM.logout]; }
