@@ -4,8 +4,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
   OM.esc = esc;
   OM.gradeKey = { 'Espada': 'g1', 'Privaron Espada': 'g2', 'Fraccion Principal': 'g3', 'Fraccion': 'g4', 'Menor confirmé': 'g5', 'Menor': 'g6', 'Arrancar': 'g7' };
-  OM.roleOrder = ['membre', 'formateur', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention'];
-  OM.roleLabel = { membre: 'Membre', formateur: 'Formateur', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Direction de l’Ordre' };
+  OM.roleOrder = ['membre', 'responsable', 'resp_clinique', 'resp_psychologique', 'resp_pharmaceutique', 'resp_spirituel', 'resp_intervention'];
+  OM.roleLabel = { membre: 'Membre', responsable: 'Responsable de pôle', resp_clinique: 'Responsable du Pôle clinique', resp_psychologique: 'Responsable du Pôle psychologique', resp_pharmaceutique: 'Responsable du Pôle pharmaceutique', resp_spirituel: 'Responsable du Pôle spirituel', resp_intervention: 'Responsable du Pôle d’intervention', admin: 'Direction de l’Ordre' };
   var lib = window.supabase;
   if (!C.url || !C.key || !lib || !lib.createClient) { OM.ready = Promise.resolve(OM); d.documentElement.classList.remove('om-lock'); return; }
   OM.enabled = true;
@@ -47,7 +47,7 @@ OM.chatLive = function () {
 };
 OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM.profile.is_admin === true || OM.profile.role === 'admin'); };
   OM.canAddRecipe = function () { var p = OM.profile; return OM.state === 'approved' && !!p && (OM.isAdmin() || p.role === 'resp_pharmaceutique' || (p.poles || []).indexOf('Pôle pharmaceutique') >= 0); };
-  OM.canSeeCourses = function () { var p = OM.profile; return OM.state === 'approved' && !!p && (OM.isAdmin() || p.role === 'formateur'); };
+  OM.canSeeCourses = function () { var p = OM.profile; return OM.state === 'approved' && !!p && (OM.isAdmin() || p.is_formateur === true); };
   OM.isResp = function () { return OM.state === 'approved' && !!OM.profile && (OM.isAdmin() || OM.profile.role === 'resp_pharmaceutique'); };
   OM.login = function () {
     return sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname } });

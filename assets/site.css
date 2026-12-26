@@ -492,3 +492,8 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 .crs-h:hover{background:rgba(127,127,127,.07)}
 .crs-b{display:flex;flex-direction:column;gap:14px;padding:6px 18px 18px;border-top:1px dotted var(--line)}
 .crs-p{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.crs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;max-width:900px;margin:0 0 18px}
+.crs-form{display:flex;flex-direction:column;gap:6px;max-width:620px;margin:0 0 24px;padding:20px 22px;background:var(--card);border:1px solid var(--line);border-top:4px solid #A02D2D;border-radius:10px}
+.crs-form h3{margin:0 0 6px}.crs-form label{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-top:8px}
+.crs-form input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.crs-form .acts{margin-top:10px}.crs-b .acts{margin-top:4px}.crs .btn.del.sure{background:#A02D2D;color:#fff;border-color:#A02D2D}

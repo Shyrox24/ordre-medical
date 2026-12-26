@@ -59,9 +59,9 @@
         var self = p.id === me, ro = p.status === 'approved' ? '<select data-a="role" data-id="' + esc(p.id) + '" aria-label="Rôle de ' + esc(p.rp_name) + '">' + OM.roleOrder.concat(p.role === 'admin' ? ['admin'] : []).filter(function (r) { return r !== 'responsable' || p.role === 'responsable'; }).map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + OM.roleLabel[r] + '</option>'; }).join('') + '</select>' : '<span class="tagr">Accès refusé</span>';
         var bt = self ? '<span class="mut">C’est toi</span>' : p.status === 'approved' ? '<button class="btn alt" data-a="no" data-id="' + esc(p.id) + '">Retirer l’accès</button>' : '<button class="btn" data-a="ok" data-id="' + esc(p.id) + '">Rétablir</button>';
         var gr = p.status === 'approved' ? '<div class="agp"><label>Grade <select data-a="grade" data-id="' + esc(p.id) + '">' + GRADES.map(function (g) { return '<option' + ((p.grade || 'Arrancar') === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
-          '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div><label class="chk dir"><input type="checkbox" data-a="dir" data-id="' + esc(p.id) + '"' + ((p.is_admin === true || p.role === 'admin') ? ' checked' : '') + (self ? ' disabled' : '') + '> Direction de l’Ordre (accès à la gestion du site)</label></div>' : '';
+          '<div class="apol" data-id="' + esc(p.id) + '">' + POLES.map(function (x) { return '<label class="chk"><input type="checkbox" data-a="pole" value="' + x + '"' + ((p.poles || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + x + '</label>'; }).join('') + '</div><label class="chk dir"><input type="checkbox" data-a="dir" data-id="' + esc(p.id) + '"' + ((p.is_admin === true || p.role === 'admin') ? ' checked' : '') + (self ? ' disabled' : '') + '> Direction de l’Ordre (accès à la gestion du site)</label><label class="chk dir"><input type="checkbox" data-a="form" data-id="' + esc(p.id) + '"' + (p.is_formateur === true ? ' checked' : '') + '> Formateur (accès à la page Cours)</label></div>' : '';
         var ck = p.status === 'approved' ? ' <span class="okc">✓ Actif</span>' : '';
-        var sv = saved[p.id] ? '<div class="saved">✓ Enregistré et actif : grade ' + esc(p.grade || 'Arrancar') + ' · rôle ' + esc(p.role === 'membre' ? 'Membre' : (OM.roleLabel[p.role] || p.role)) + (p.is_admin === true ? ' · Direction de l’Ordre' : '') + ' · ' + ((p.poles || []).length ? esc(p.poles.join(', ')) : 'aucun pôle') + '</div>' : '';
+        var sv = saved[p.id] ? '<div class="saved">✓ Enregistré et actif : grade ' + esc(p.grade || 'Arrancar') + ' · rôle ' + esc(p.role === 'membre' ? 'Membre' : (OM.roleLabel[p.role] || p.role)) + (p.is_admin === true ? ' · Direction de l’Ordre' : '') + (p.is_formateur === true ? ' · Formateur' : '') + ' · ' + ((p.poles || []).length ? esc(p.poles.join(', ')) : 'aucun pôle') + '</div>' : '';
         var vb = p.status === 'approved' ? '<div class="avalid" hidden><span>Modifications pas encore validées</span><div class="aact"><button class="btn" data-a="mval" data-id="' + esc(p.id) + '">Valider</button><button class="btn alt" data-a="mcan" data-id="' + esc(p.id) + '">Annuler</button></div></div>' : '';
         return '<div class="arow" data-mid="' + esc(p.id) + '"><div>' + who(p) + ck + '</div><div class="aact">' + ro + bt + '</div>' + gr + vb + sv + '</div>';
       }).join('') : '<p class="empty">Aucun membre pour le moment.</p>';
@@ -95,17 +95,19 @@
     var o = { role: card.querySelector('select[data-a=role]').value, grade: card.querySelector('select[data-a=grade]').value,
       poles: [].slice.call(card.querySelectorAll('input[data-a=pole]:checked')).map(function (i) { return i.value; }) }, d = card.querySelector('input[data-a=dir]');
     if (d && !d.disabled) o.is_admin = d.checked;
+    var f = card.querySelector('input[data-a=form]'); if (f) o.is_formateur = f.checked;
     return o;
   }
   function same(card, id) {
     var p = memberOf(id), o = readCard(card); if (!p) return true;
-    return o.role === p.role && o.grade === (p.grade || 'Arrancar') && o.poles.slice().sort().join('|') === (p.poles || []).slice().sort().join('|') && (o.is_admin === undefined || o.is_admin === (p.is_admin === true || p.role === 'admin'));
+    return o.role === p.role && o.grade === (p.grade || 'Arrancar') && o.poles.slice().sort().join('|') === (p.poles || []).slice().sort().join('|') && (o.is_admin === undefined || o.is_admin === (p.is_admin === true || p.role === 'admin')) && (o.is_formateur === undefined || o.is_formateur === (p.is_formateur === true));
   }
   function resetCard(card, id) {
     var p = memberOf(id); if (!card || !p) return;
     card.querySelector('select[data-a=role]').value = p.role; card.querySelector('select[data-a=grade]').value = p.grade || 'Arrancar';
     [].forEach.call(card.querySelectorAll('input[data-a=pole]'), function (i) { i.checked = (p.poles || []).indexOf(i.value) >= 0; });
     var d = card.querySelector('input[data-a=dir]'); if (d) d.checked = p.is_admin === true || p.role === 'admin';
+    var f = card.querySelector('input[data-a=form]'); if (f) f.checked = p.is_formateur === true;
     card.querySelector('.avalid').hidden = true; card.classList.remove('dirty'); say('Modifications annulées.');
   }
   function saveMember(card, id) {
@@ -114,7 +116,7 @@
     run(OM.sb.from('profiles').update(o).eq('id', id), 'Modifications validées : elles sont actives sur le site.', id);
   }
   root.addEventListener('change', function (e) {
-    var card = e.target.closest('[data-mid]'); if (!card || !e.target.closest('[data-a=role],[data-a=grade],[data-a=pole],[data-a=dir]')) return;
+    var card = e.target.closest('[data-mid]'); if (!card || !e.target.closest('[data-a=role],[data-a=grade],[data-a=pole],[data-a=dir],[data-a=form]')) return;
     var id = card.getAttribute('data-mid'), ch = !same(card, id);
     card.querySelector('.avalid').hidden = !ch; card.classList.toggle('dirty', ch);
     say(ch ? 'Modification pas encore validée : clique sur « Valider » pour l’appliquer.' : '');
