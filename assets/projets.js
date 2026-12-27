@@ -136,7 +136,7 @@
     return cm.filter(function (q) { return q.kind === 'question' && !cm.some(function (a) { return a.kind === 'answer' && a.reply_to === q.id; }); });
   }
   function bubble(x, cls) {
-    return '<div class="pcm ' + cls + '"><div class="pcm-h"><b>' + esc(x.rp_name || '') + '</b>' + (cls === 'q' ? '<em class="qtag">Question</em>' : cls === 'a' ? '<em class="qtag a">Réponse</em>' : '') + '<span>' + esc(hm(x.created_at)) + '</span>' +
+    return '<div class="pcm ' + cls + '"><div class="pcm-h"><b>' + esc(x.rp_name || '') + '</b>' + (cls === 'qst' ? '<em class="qtag">Question</em>' : cls === 'rep' ? '<em class="qtag a">Réponse</em>' : '') + '<span>' + esc(hm(x.created_at)) + '</span>' +
       (OM.isAdmin() ? '<button type="button" class="pcm-x" data-a="delc" data-c="' + x.id + '" title="Supprimer" aria-label="Supprimer ce message">×</button>' : '') + '</div><p>' + esc(x.body) + '</p></div>';
   }
   function thread(p, cm) {
@@ -144,7 +144,7 @@
     return cm.filter(function (x) { return x.kind !== 'answer'; }).map(function (x) {
       if (x.kind !== 'question') return bubble(x, 'c');
       var ans = cm.filter(function (a) { return a.kind === 'answer' && a.reply_to === x.id; });
-      var out = '<div class="qa">' + bubble(x, 'q') + ans.map(function (a) { return bubble(a, 'a'); }).join('');
+      var out = '<div class="qa">' + bubble(x, 'qst') + ans.map(function (a) { return bubble(a, 'rep'); }).join('');
       if (!ans.length) out += p.user_id === me.id
         ? '<form class="pcm-f ans" data-a="ans" data-q="' + x.id + '"><input id="an' + x.id + '" maxlength="500" placeholder="Répondre à cette question" aria-label="Ta réponse" autocomplete="off"><button type="submit" class="btn">Répondre</button></form>'
         : '<p class="mut qw">En attente de la réponse de ' + esc(p.rp_name || 'l’auteur') + '.</p>';

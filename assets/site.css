@@ -510,8 +510,8 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 .prj-dec select:disabled{opacity:.5}
 .prj-dec label:last-of-type{flex:1 1 200px}
 .qa{display:flex;flex-direction:column;gap:6px}
-.pcm.q{border-left:3px solid #C9A24B;background:rgba(201,162,75,.12)}
-.pcm.a{margin-left:22px;border-left:3px solid #2E7D57;background:rgba(46,125,87,.1)}
+.pcm.qst{border-left:3px solid #C9A24B;background:rgba(201,162,75,.12)}
+.pcm.rep{margin-left:22px;border-left:3px solid #2E7D57;background:rgba(46,125,87,.1)}
 .qtag{font-style:normal;font:600 11.5px system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:rgba(201,162,75,.28)}
 .qtag.a{background:rgba(46,125,87,.25)}
 .pcm-f.ans{margin-left:22px}.qw{margin:0 0 0 22px;font-size:13.5px}
