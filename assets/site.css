@@ -517,3 +517,5 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 .pcm-f.ans{margin-left:22px}.qw{margin:0 0 0 22px;font-size:13.5px}
 .pcm-f{flex-wrap:wrap}.pcm-f input{flex:1 1 220px}
 .prj-dec label input,.prj-dec label select{flex:none;width:100%;box-sizing:border-box}.prj-dec label{min-width:130px}
+
+.pst-new{background:#C0392B;color:#fff}

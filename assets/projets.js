@@ -14,7 +14,7 @@
   var PROG = { non_demarre: 'Pas commencé', en_cours: 'En cours', termine: 'Terminé' };
   var PROGK = ['non_demarre', 'en_cours', 'termine'];
   var FILT = [['', 'Tous les statuts'], ['propose', 'En attente'], ['accepte', 'Acceptés'], ['refuse', 'Refusés'], ['en_cours', 'En cours'], ['termine', 'Terminés']];
-  var projects = [], votes = {}, comments = {}, me = null, filt = 'tous', stat = '', openC = {}, sure = null, formOpen = false;
+  var projects = [], votes = {}, comments = {}, me = null, filt = 'tous', stat = '', openC = {}, sure = null, formOpen = false, news = {}, NEWL = { reponse: 'Nouvelle réponse', decision: 'Nouvelle décision', commentaire: 'Nouveau commentaire', adecider: 'À décider' };
   function msg(t) { root.innerHTML = '<p class="empty">' + t + '</p>'; }
   if (!OM || !OM.enabled) return msg('Les projets ne sont pas encore disponibles.');
   var esc = OM.esc, $ = function (i) { return d.getElementById(i); };
@@ -101,7 +101,7 @@
       projects = r[0].data || [];
       votes = {}; ((r[1] && r[1].data) || []).forEach(function (v) { (votes[v.project_id] = votes[v.project_id] || []).push(v); });
       comments = {}; ((r[2] && r[2].data) || []).forEach(function (c) { (comments[c.project_id] = comments[c.project_id] || []).push(c); });
-      paintList();
+      OM.prjNews().then(function (x) { news = x.ids || {}; OM.prjSeen(); paintList(); OM.prjBadge(); }, function () { paintList(); });
     }, function () { $('prj-list').innerHTML = '<p class="empty">Les projets ne sont pas disponibles pour le moment.</p>'; });
   }
 
@@ -153,7 +153,7 @@
   }
   function card(p) {
     var c = counts(p), cm = comments[p.id] || [], isOpen = !!openC[p.id], todo = p.user_id === me.id ? unanswered(p.id).length : 0;
-    var h = '<article class="prj" id="p' + p.id + '" data-id="' + p.id + '"><header class="prj-h">' + tag(p) + '<span class="prj-sts"><span class="pst pst-' + p.status + '">' + STAT[p.status] + '</span>' + (p.status === 'accepte' ? '<span class="pst pst-' + (p.progress || 'non_demarre') + '">' + PROG[p.progress || 'non_demarre'] + '</span>' : '') + (todo ? '<span class="pst pst-todo">À répondre (' + todo + ')</span>' : '') + '</span></header>' +
+    var h = '<article class="prj" id="p' + p.id + '" data-id="' + p.id + '"><header class="prj-h">' + tag(p) + '<span class="prj-sts"><span class="pst pst-' + p.status + '">' + STAT[p.status] + '</span>' + (p.status === 'accepte' ? '<span class="pst pst-' + (p.progress || 'non_demarre') + '">' + PROG[p.progress || 'non_demarre'] + '</span>' : '') + (todo ? '<span class="pst pst-todo">À répondre (' + todo + ')</span>' : '') + (NEWL[news[p.id]] ? '<span class="pst pst-new">' + NEWL[news[p.id]] + '</span>' : '') + '</span></header>' +
       '<h3>' + esc(p.title) + '</h3><p class="prj-m">Proposé par <b>' + esc(p.rp_name || '') + '</b> · ' + esc(when(p.created_at)) + '</p>' +
       '<p class="prj-b">' + esc(p.body) + '</p>' +
       (p.decision_note ? '<p class="prj-n"><b>Décision :</b> ' + esc(p.decision_note) + '</p>' : '') +

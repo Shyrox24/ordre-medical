@@ -31,21 +31,57 @@ OM.chatBadge = function (n) {
   var o = a.querySelector('.nbadge'); if (o) o.remove();
   if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Messages non lus'; a.appendChild(s); }
 };
+OM.pdot = function (f, n, tip) {
+  var a = document.querySelector('.menu a[data-f=' + f + ']'); if (!a) return;
+  var o = a.querySelector('.nbadge'); if (o) o.remove();
+  if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = tip || ''; a.appendChild(s); }
+};
+OM.lsGet = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+OM.lsSet = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+OM.prjSeen = function () { if (OM.profile) OM.lsSet('om_pseen_' + OM.profile.id, new Date().toISOString()); };
+OM.prjNews = function () {
+  var me = OM.profile.id, adm = OM.isAdmin(), role = OM.profile.role || '';
+  return Promise.all([
+    OM.sb.from('projects').select('id,user_id,kind,pole,status,created_at,updated_at').limit(300),
+    OM.sb.from('project_comments').select('id,project_id,user_id,kind,reply_to,created_at').limit(1000)
+  ]).then(function (r) {
+    var P = (r[0] && r[0].data) || [], C = (r[1] && r[1].data) || [];
+    var raw = OM.lsGet('om_pseen_' + me); if (!raw) { OM.prjSeen(); raw = OM.lsGet('om_pseen_' + me); }
+    var seen = Date.parse(raw) || 0, T = function (x) { return Date.parse(x) || 0; };
+    var mine = {}, ids = {}, parts = { q: 0, rep: 0, dec: 0, com: 0, todo: 0 };
+    P.forEach(function (p) { if (p.user_id === me) mine[p.id] = p; });
+    var answered = {}, myQ = {};
+    C.forEach(function (x) { if (x.kind === 'answer' && x.reply_to) answered[x.reply_to] = 1; if (x.kind === 'question' && x.user_id === me) myQ[x.id] = 1; });
+    C.forEach(function (x) {
+      if (x.kind === 'question' && mine[x.project_id] && !answered[x.id] && x.user_id !== me) { parts.q++; ids[x.project_id] = 'question'; }
+      if (x.kind === 'answer' && myQ[x.reply_to] && x.user_id !== me && T(x.created_at) > seen) { parts.rep++; ids[x.project_id] = 'reponse'; }
+      if (x.kind === 'comment' && mine[x.project_id] && x.user_id !== me && T(x.created_at) > seen) { parts.com++; ids[x.project_id] = ids[x.project_id] || 'commentaire'; }
+    });
+    Object.keys(mine).forEach(function (k) { var p = mine[k]; if (p.updated_at && T(p.updated_at) > T(p.created_at) + 1000 && T(p.updated_at) > seen) { parts.dec++; ids[p.id] = 'decision'; } });
+    P.forEach(function (p) { if (p.status === 'propose' && (adm || (p.kind === 'pole' && role === 'resp_' + p.pole))) { parts.todo++; ids[p.id] = ids[p.id] || 'adecider'; } });
+    return { n: parts.q + parts.rep + parts.dec + parts.com + parts.todo, ids: ids, parts: parts };
+  });
+};
 OM.prjBadge = function () {
   if (!OM.profile) return;
-  var me = OM.profile.id;
-  OM.sb.from('projects').select('id').eq('user_id', me).then(function (p) {
-    var ids = {}; ((p && p.data) || []).forEach(function (x) { ids[x.id] = 1; });
-    if (!Object.keys(ids).length) return 0;
-    return OM.sb.from('project_comments').select('id,project_id,kind,reply_to').limit(1000).then(function (c) {
-      var rows = ((c && c.data) || []).filter(function (x) { return ids[x.project_id]; }), done = {};
-      rows.forEach(function (x) { if (x.kind === 'answer' && x.reply_to) done[x.reply_to] = 1; });
-      return rows.filter(function (x) { return x.kind === 'question' && !done[x.id]; }).length;
-    });
-  }).then(function (n) {
-    var a = document.querySelector('.menu a[data-f=projets]'); if (!a) return;
-    var o = a.querySelector('.nbadge'); if (o) o.remove();
-    if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Questions à répondre'; a.appendChild(s); }
+  OM.prjNews().then(function (x) {
+    var t = [], p = x.parts;
+    if (p.q) t.push(p.q + ' question(s) à répondre'); if (p.rep) t.push(p.rep + ' réponse(s) reçue(s)'); if (p.dec) t.push(p.dec + ' décision(s) sur tes projets'); if (p.com) t.push(p.com + ' commentaire(s)'); if (p.todo) t.push(p.todo + ' projet(s) à décider');
+    OM.pdot('projets', x.n, t.join(' · '));
+  }).catch(function () {});
+};
+OM.recBadge = function () {
+  if (!OM.profile) return;
+  var me = OM.profile.id, kS = 'om_rsnap_' + me, kN = 'om_rnew_' + me;
+  OM.sb.from('recipes').select('id,status').eq('author_id', me).limit(500).then(function (r) {
+    if (!r || r.error || !r.data) return;
+    var cur = {}; r.data.forEach(function (x) { cur[x.id] = x.status; });
+    var snap = null; try { snap = JSON.parse(OM.lsGet(kS)); } catch (e) {}
+    var n = parseInt(OM.lsGet(kN), 10) || 0;
+    if (snap) Object.keys(snap).forEach(function (id) { if (snap[id] === 'pending' && cur[id] !== 'pending') n++; });
+    if (document.body.getAttribute('data-page') === 'pharmacie') n = 0;
+    OM.lsSet(kS, JSON.stringify(cur)); OM.lsSet(kN, String(n));
+    OM.pdot('pharmacie', n, n + ' recette(s) traitée(s)');
   }).catch(function () {});
 };
 OM.chatToast = function (m) {
@@ -195,7 +231,7 @@ OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM
   }
   function lock() {
     var h = d.documentElement;
-    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); OM.prjBadge(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours],.menu a[data-f=formation]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
+    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); OM.prjBadge(); OM.recBadge(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours],.menu a[data-f=formation]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
     var st = OM.state, p = OM.profile || {}, t, b;
     if (st === 'pending') { t = '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'; b = ['Se déconnecter', OM.logout]; }
     else if (st === 'refused') { t = '<h2>Accès refusé</h2><p>Ton accès n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'; b = ['Se déconnecter', OM.logout]; }
