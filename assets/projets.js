@@ -228,7 +228,7 @@
       inp.disabled = false;
       if (r.error) { inp.placeholder = 'Le message n’a pas pu être envoyé.'; return; }
       OM.sb.from('project_comments').select('*').eq('project_id', id).order('id', { ascending: true }).then(function (q) {
-        comments[id] = (q && q.data) || comments[id] || []; openC[id] = true; paintList(); if ($('cm' + id)) $('cm' + id).focus();
+        comments[id] = (q && q.data) || comments[id] || []; openC[id] = true; paintList(); if (OM.prjBadge) OM.prjBadge(); if ($('cm' + id)) $('cm' + id).focus();
       });
     });
   }

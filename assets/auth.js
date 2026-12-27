@@ -31,6 +31,23 @@ OM.chatBadge = function (n) {
   var o = a.querySelector('.nbadge'); if (o) o.remove();
   if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Messages non lus'; a.appendChild(s); }
 };
+OM.prjBadge = function () {
+  if (!OM.profile) return;
+  var me = OM.profile.id;
+  OM.sb.from('projects').select('id').eq('user_id', me).then(function (p) {
+    var ids = {}; ((p && p.data) || []).forEach(function (x) { ids[x.id] = 1; });
+    if (!Object.keys(ids).length) return 0;
+    return OM.sb.from('project_comments').select('id,project_id,kind,reply_to').limit(1000).then(function (c) {
+      var rows = ((c && c.data) || []).filter(function (x) { return ids[x.project_id]; }), done = {};
+      rows.forEach(function (x) { if (x.kind === 'answer' && x.reply_to) done[x.reply_to] = 1; });
+      return rows.filter(function (x) { return x.kind === 'question' && !done[x.id]; }).length;
+    });
+  }).then(function (n) {
+    var a = document.querySelector('.menu a[data-f=projets]'); if (!a) return;
+    var o = a.querySelector('.nbadge'); if (o) o.remove();
+    if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Questions à répondre'; a.appendChild(s); }
+  }).catch(function () {});
+};
 OM.chatToast = function (m) {
   var t = document.querySelector('.chat-toast'); if (t) t.remove();
   t = document.createElement('a'); t.className = 'chat-toast'; t.href = 'discussion.html#' + m.channel;
@@ -178,7 +195,7 @@ OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM
   }
   function lock() {
     var h = d.documentElement;
-    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours],.menu a[data-f=formation]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
+    if (OM.isMember()) { h.classList.remove('om-lock'); var o = $('om-lock'); if (o) o.remove(); loadContent(); badges(); OM.prjBadge(); if (!OM.canSeeCourses()) d.querySelectorAll('.menu a[data-f=cours],.menu a[data-f=formation]').forEach(function (a) { a.remove(); }); if (d.body.getAttribute('data-page') !== 'discussion') { OM.chatUnread().then(function (u) { var t = 0; Object.keys(u).forEach(function (k) { t += u[k]; }); OM.chatBadge(t); }); OM.chatLive(); } return; }
     var st = OM.state, p = OM.profile || {}, t, b;
     if (st === 'pending') { t = '<h2>Demande envoyée</h2><p>Ton compte « ' + esc(p.rp_name) + ' » attend la validation du Privaron Espada. Tu pourras entrer dès qu’il l’aura acceptée.</p>'; b = ['Se déconnecter', OM.logout]; }
     else if (st === 'refused') { t = '<h2>Accès refusé</h2><p>Ton accès n’a pas été accordé. Contacte le Privaron Espada de l’Ordre Médical.</p>'; b = ['Se déconnecter', OM.logout]; }
