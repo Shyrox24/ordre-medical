@@ -500,3 +500,20 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 .crs-form h3{margin:0 0 6px}.crs-form label{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-top:8px}
 .crs-form input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
 .crs-form .acts{margin-top:10px}.crs-b .acts{margin-top:4px}.crs .btn.del.sure{background:#A02D2D;color:#fff;border-color:#A02D2D}
+
+/* ---------- projets : décision, avancement, questions ---------- */
+.prj-sts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pst-non_demarre{background:rgba(127,127,127,.18)}
+.pst-todo{background:rgba(160,45,45,.18);color:#A02D2D}[data-theme=dark] .pst-todo{color:#F0958A}
+.prj-dec label{display:flex;flex-direction:column;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.prj-dec label select,.prj-dec label input{margin-top:4px;text-transform:none;letter-spacing:0}
+.prj-dec select:disabled{opacity:.5}
+.prj-dec label:last-of-type{flex:1 1 200px}
+.qa{display:flex;flex-direction:column;gap:6px}
+.pcm.q{border-left:3px solid #C9A24B;background:rgba(201,162,75,.12)}
+.pcm.a{margin-left:22px;border-left:3px solid #2E7D57;background:rgba(46,125,87,.1)}
+.qtag{font-style:normal;font:600 11.5px system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:rgba(201,162,75,.28)}
+.qtag.a{background:rgba(46,125,87,.25)}
+.pcm-f.ans{margin-left:22px}.qw{margin:0 0 0 22px;font-size:13.5px}
+.pcm-f{flex-wrap:wrap}.pcm-f input{flex:1 1 220px}
+.prj-dec label input,.prj-dec label select{flex:none;width:100%;box-sizing:border-box}.prj-dec label{min-width:130px}
