@@ -14,7 +14,7 @@
   var PROG = { non_demarre: 'Pas commencé', en_cours: 'En cours', termine: 'Terminé' };
   var PROGK = ['non_demarre', 'en_cours', 'termine'];
   var FILT = [['', 'Tous les statuts'], ['propose', 'En attente'], ['accepte', 'Acceptés'], ['refuse', 'Refusés'], ['en_cours', 'En cours'], ['termine', 'Terminés']];
-  var projects = [], votes = {}, comments = {}, me = null, filt = 'tous', stat = '', openC = {}, sure = null, formOpen = false, news = {}, NEWL = { reponse: 'Nouvelle réponse', decision: 'Nouvelle décision', commentaire: 'Nouveau commentaire', adecider: 'À décider' };
+  var projects = [], votes = {}, comments = {}, me = null, filt = 'tous', stat = '', openC = {}, sure = null, formOpen = false, news = {}, refOpen = false, NEWL = { reponse: 'Nouvelle réponse', decision: 'Nouvelle décision', commentaire: 'Nouveau commentaire', adecider: 'À décider' };
   function msg(t) { root.innerHTML = '<p class="empty">' + t + '</p>'; }
   if (!OM || !OM.enabled) return msg('Les projets ne sont pas encore disponibles.');
   var esc = OM.esc, $ = function (i) { return d.getElementById(i); };
@@ -94,7 +94,7 @@
     var m = /^#p(\d+)$/.exec(location.hash || ''); if (!m) return;
     var id = +m[1]; if (!projects.some(function (p) { return p.id === id; })) return;
     if (stat || filt !== 'tous') { stat = ''; filt = 'tous'; if ($('prj-st')) $('prj-st').value = ''; paintFilters(); }
-    openC[id] = true; paintList();
+    openC[id] = true; if (projects.some(function (p) { return p.id === id && p.status === 'refuse'; })) refOpen = true; paintList();
     var el = $('p' + id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 2500); }
   }
   function load() {
@@ -126,11 +126,13 @@
         if (stat && (stat === 'en_cours' || stat === 'termine' ? !(p.status === 'accepte' && p.progress === stat) : p.status !== stat)) return false;
         return true;
       });
-      if (!list.length) {
-        $('prj-list').innerHTML = '<p class="empty">' + (projects.length ? 'Aucun projet ne correspond à ce filtre.' : 'Aucun projet pour le moment. Sois le premier à en proposer un.') + '</p>';
-        return;
-      }
-      $('prj-list').innerHTML = list.map(card).join('');
+      var ref = stat === 'refuse' ? [] : list.filter(function (p) { return p.status === 'refuse'; });
+      if (ref.length) list = list.filter(function (p) { return p.status !== 'refuse'; });
+      var out = list.length ? list.map(card).join('') : '<p class="empty">' + (projects.length ? (ref.length ? 'Aucun projet en dehors des projets refusés.' : 'Aucun projet ne correspond à ce filtre.') : 'Aucun projet pour le moment. Sois le premier à en proposer un.') + '</p>';
+      if (ref.length) out += '<details class="prj-ref"' + (refOpen ? ' open' : '') + '><summary>Projets refusés (' + ref.length + ')</summary>' + ref.map(card).join('') + '</details>';
+      $('prj-list').innerHTML = out;
+      var dt = $('prj-list').querySelector('.prj-ref');
+      if (dt) dt.addEventListener('toggle', function () { refOpen = dt.open; });
     });
   }
   function counts(p) {

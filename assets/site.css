@@ -530,3 +530,12 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 @media(max-width:600px){.bbtn{width:34px;height:34px}#bbox{margin-right:6px}.bmenu{position:fixed;left:12px;right:12px;top:58px;width:auto}}
 .prj.flash{box-shadow:0 0 0 3px rgba(192,57,43,.55)}
 @media(max-width:430px){.abtn{max-width:68px}.bbtn{width:32px;height:32px}#bbox{margin-right:4px}}
+
+.prj-ref{margin-top:28px;padding-top:6px;border-top:1px dashed var(--line)}
+.prj-ref>summary{cursor:pointer;padding:12px 4px;font-weight:600;color:var(--mut);list-style:none;display:flex;align-items:center;gap:8px}
+.prj-ref>summary::-webkit-details-marker{display:none}
+.prj-ref>summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.prj-ref[open]>summary::before{transform:rotate(45deg)}
+.prj-ref>summary:focus-visible{outline:2px solid var(--accent,#C0392B);outline-offset:2px}
+.prj-ref .prj{opacity:.88}
+.prj-ref>.prj{margin-top:16px}
