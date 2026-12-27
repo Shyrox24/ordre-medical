@@ -26,7 +26,7 @@ OM.chatUnread = function () {
 };
 OM.chatNames = { ordre: 'Tout l’Ordre', clinique: 'Pôle clinique', psychologique: 'Pôle psychologique', pharmaceutique: 'Pôle pharmaceutique', spirituel: 'Pôle spirituel', intervention: 'Pôle d’intervention' };
 OM.chatBadge = function (n) {
-  OM.chatTotal = n; OM.t0 = OM.t0 || document.title; document.title = (n > 0 ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + OM.t0;
+  OM.chatTotal = n; OM.setTitle();
   var a = document.querySelector('.menu a[data-f=discussion]'); if (!a) return;
   var o = a.querySelector('.nbadge'); if (o) o.remove();
   if (n > 0) { var s = document.createElement('span'); s.className = 'nbadge'; s.textContent = n > 99 ? '99+' : n; s.title = 'Messages non lus'; a.appendChild(s); }
@@ -42,24 +42,27 @@ OM.prjSeen = function () { if (OM.profile) OM.lsSet('om_pseen_' + OM.profile.id,
 OM.prjNews = function () {
   var me = OM.profile.id, adm = OM.isAdmin(), role = OM.profile.role || '';
   return Promise.all([
-    OM.sb.from('projects').select('id,user_id,kind,pole,status,created_at,updated_at').limit(300),
-    OM.sb.from('project_comments').select('id,project_id,user_id,kind,reply_to,created_at').limit(1000)
+    OM.sb.from('projects').select('id,user_id,rp_name,title,kind,pole,status,progress,created_at,updated_at').limit(300),
+    OM.sb.from('project_comments').select('id,project_id,user_id,rp_name,kind,reply_to,created_at').limit(1000)
   ]).then(function (r) {
     var P = (r[0] && r[0].data) || [], C = (r[1] && r[1].data) || [];
     var raw = OM.lsGet('om_pseen_' + me); if (!raw) { OM.prjSeen(); raw = OM.lsGet('om_pseen_' + me); }
     var seen = Date.parse(raw) || 0, T = function (x) { return Date.parse(x) || 0; };
-    var mine = {}, ids = {}, parts = { q: 0, rep: 0, dec: 0, com: 0, todo: 0 };
-    P.forEach(function (p) { if (p.user_id === me) mine[p.id] = p; });
+    var mine = {}, byId = {}, ids = {}, items = [], parts = { q: 0, rep: 0, dec: 0, com: 0, todo: 0 };
+    var tt = function (p) { var t = p && p.title || 'un projet'; return '« ' + (t.length > 42 ? t.slice(0, 42) + '…' : t) + ' »'; };
+    var PL = { non_demarre: 'pas commencé', en_cours: 'en cours', termine: 'terminé' };
+    var add = function (pid, kind, txt) { items.push({ txt: txt, href: 'projets.html#p' + pid }); };
+    P.forEach(function (p) { byId[p.id] = p; if (p.user_id === me) mine[p.id] = p; });
     var answered = {}, myQ = {};
     C.forEach(function (x) { if (x.kind === 'answer' && x.reply_to) answered[x.reply_to] = 1; if (x.kind === 'question' && x.user_id === me) myQ[x.id] = 1; });
     C.forEach(function (x) {
-      if (x.kind === 'question' && mine[x.project_id] && !answered[x.id] && x.user_id !== me) { parts.q++; ids[x.project_id] = 'question'; }
-      if (x.kind === 'answer' && myQ[x.reply_to] && x.user_id !== me && T(x.created_at) > seen) { parts.rep++; ids[x.project_id] = 'reponse'; }
-      if (x.kind === 'comment' && mine[x.project_id] && x.user_id !== me && T(x.created_at) > seen) { parts.com++; ids[x.project_id] = ids[x.project_id] || 'commentaire'; }
+      if (x.kind === 'question' && mine[x.project_id] && !answered[x.id] && x.user_id !== me) { parts.q++; ids[x.project_id] = 'question'; add(x.project_id, 'q', (x.rp_name || 'Quelqu’un') + ' t’a posé une question sur ' + tt(byId[x.project_id])); }
+      if (x.kind === 'answer' && myQ[x.reply_to] && x.user_id !== me && T(x.created_at) > seen) { parts.rep++; ids[x.project_id] = 'reponse'; add(x.project_id, 'r', (x.rp_name || 'Quelqu’un') + ' a répondu à ta question sur ' + tt(byId[x.project_id])); }
+      if (x.kind === 'comment' && mine[x.project_id] && x.user_id !== me && T(x.created_at) > seen) { parts.com++; ids[x.project_id] = ids[x.project_id] || 'commentaire'; add(x.project_id, 'c', (x.rp_name || 'Quelqu’un') + ' a commenté ton projet ' + tt(byId[x.project_id])); }
     });
-    Object.keys(mine).forEach(function (k) { var p = mine[k]; if (p.updated_at && T(p.updated_at) > T(p.created_at) + 1000 && T(p.updated_at) > seen) { parts.dec++; ids[p.id] = 'decision'; } });
-    P.forEach(function (p) { if (p.status === 'propose' && (adm || (p.kind === 'pole' && role === 'resp_' + p.pole))) { parts.todo++; ids[p.id] = ids[p.id] || 'adecider'; } });
-    return { n: parts.q + parts.rep + parts.dec + parts.com + parts.todo, ids: ids, parts: parts };
+    Object.keys(mine).forEach(function (k) { var p = mine[k]; if (p.updated_at && T(p.updated_at) > T(p.created_at) + 1000 && T(p.updated_at) > seen) { parts.dec++; ids[p.id] = 'decision'; add(p.id, 'd', 'Ton projet ' + tt(p) + ' : ' + (p.status === 'accepte' ? 'accepté' + (p.progress && p.progress !== 'non_demarre' ? ', ' + PL[p.progress] : '') : p.status === 'refuse' ? 'refusé' : 'remis en attente')); } });
+    P.forEach(function (p) { if (p.status === 'propose' && (adm || (p.kind === 'pole' && role === 'resp_' + p.pole))) { parts.todo++; ids[p.id] = ids[p.id] || 'adecider'; add(p.id, 't', 'À décider : ' + tt(p) + ' (proposé par ' + (p.rp_name || '?') + ')'); } });
+    return { n: parts.q + parts.rep + parts.dec + parts.com + parts.todo, ids: ids, parts: parts, items: items };
   });
 };
 OM.prjBadge = function () {
@@ -68,6 +71,7 @@ OM.prjBadge = function () {
     var t = [], p = x.parts;
     if (p.q) t.push(p.q + ' question(s) à répondre'); if (p.rep) t.push(p.rep + ' réponse(s) reçue(s)'); if (p.dec) t.push(p.dec + ' décision(s) sur tes projets'); if (p.com) t.push(p.com + ' commentaire(s)'); if (p.todo) t.push(p.todo + ' projet(s) à décider');
     OM.pdot('projets', x.n, t.join(' · '));
+    OM.nItems = OM.nItems || {}; OM.nItems.prj = x.items; OM.paintBell();
   }).catch(function () {});
 };
 OM.recBadge = function () {
@@ -82,7 +86,36 @@ OM.recBadge = function () {
     if (document.body.getAttribute('data-page') === 'pharmacie') n = 0;
     OM.lsSet(kS, JSON.stringify(cur)); OM.lsSet(kN, String(n));
     OM.pdot('pharmacie', n, n + ' recette(s) traitée(s)');
+    OM.nItems = OM.nItems || {}; OM.nItems.rec = n > 0 ? [{ txt: n + (n > 1 ? ' de tes recettes ont été traitées' : ' de tes recettes a été traitée') + ' (validée ou refusée)', href: 'pharmacie.html' }] : []; OM.paintBell();
   }).catch(function () {});
+};
+OM.setTitle = function () {
+  OM.t0 = OM.t0 || document.title; var n = (OM.chatTotal || 0) + (OM.notifTotal || 0);
+  document.title = (n > 0 ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + OM.t0;
+};
+OM.allItems = function () { var n = OM.nItems || {}; return (n.prj || []).concat(n.rec || []); };
+OM.bellList = function () {
+  var l = OM.allItems(), m = document.getElementById('bmenu'); if (!m) return;
+  m.innerHTML = '<div class="amenu-h"><b>Nouveautés</b></div>' + (l.length ? l.map(function (x) { return '<a href="' + x.href + '">' + OM.esc(x.txt) + '</a>'; }).join('') : '<p class="bempty">Rien de nouveau pour le moment.</p>');
+};
+OM.paintBell = function () {
+  var l = OM.allItems(), n = l.length; OM.notifTotal = n; OM.setTitle();
+  var b = document.getElementById('bbtn'); if (!b) return;
+  var c = b.querySelector('.bcnt'); if (c) c.remove();
+  if (n > 0) { c = document.createElement('span'); c.className = 'nbadge bcnt'; c.textContent = n > 99 ? '99+' : n; b.appendChild(c); }
+  b.setAttribute('aria-label', n > 0 ? 'Nouveautés : ' + n : 'Nouveautés');
+  if (document.getElementById('bmenu')) OM.bellList();
+  var nb = OM.nItems || {};
+  if (n > 0 && nb.prj && nb.rec && document.body.getAttribute('data-page') !== 'projets') {
+    var seenT = null; try { seenT = sessionStorage.getItem('om_wt'); } catch (e) {}
+    if (!seenT) {
+      try { sessionStorage.setItem('om_wt', '1'); } catch (e) {}
+      var t = document.createElement('a'); t.className = 'chat-toast'; t.href = '#';
+      t.innerHTML = '<b>Nouveautés</b><span>Tu as ' + n + (n > 1 ? ' nouveautés' : ' nouveauté') + '. Clique pour les voir.</span>';
+      t.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); t.remove(); b.click(); });
+      document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 8000);
+    }
+  }
 };
 OM.chatToast = function (m) {
   var t = document.querySelector('.chat-toast'); if (t) t.remove();
@@ -173,6 +206,20 @@ OM.isAdmin = function () { return OM.state === 'approved' && !!OM.profile && (OM
   function build() {
     var anchor = $('tbtn') || $('sbtn'); if (!anchor) return;
     var box = d.createElement('div'); box.id = 'abox'; anchor.parentNode.insertBefore(box, anchor);
+    if (OM.state === 'approved') {
+      var bb = d.createElement('div'); bb.id = 'bbox'; anchor.parentNode.insertBefore(bb, box);
+      var bt = d.createElement('button'); bt.type = 'button'; bt.id = 'bbtn'; bt.className = 'bbtn'; bt.title = 'Nouveautés'; bt.setAttribute('aria-label', 'Nouveautés'); bt.setAttribute('aria-haspopup', 'true');
+      bt.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v3.6l1.5 2.9V17h-15v-1.5L6 12.6V9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+      bb.appendChild(bt);
+      bt.addEventListener('click', function (e) {
+        e.stopPropagation(); var m = d.getElementById('bmenu');
+        if (m) { m.remove(); return; }
+        closeMenu(); m = d.createElement('div'); m.id = 'bmenu'; m.className = 'amenu bmenu'; bb.appendChild(m); OM.bellList();
+      });
+      d.addEventListener('click', function (e) { var m = d.getElementById('bmenu'); if (m && !e.target.closest('#bbox')) m.remove(); });
+      d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var m = d.getElementById('bmenu'); if (m) m.remove(); } });
+      OM.paintBell();
+    }
     var b = d.createElement('button'); b.type = 'button'; b.id = 'abtn'; b.className = 'abtn'; box.appendChild(b);
     var st = OM.state, p = OM.profile || {};
     if (st === 'approved') {

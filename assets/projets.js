@@ -90,6 +90,13 @@
   }
 
   /* ---------- données ---------- */
+  function focusHash() {
+    var m = /^#p(\d+)$/.exec(location.hash || ''); if (!m) return;
+    var id = +m[1]; if (!projects.some(function (p) { return p.id === id; })) return;
+    if (stat || filt !== 'tous') { stat = ''; filt = 'tous'; if ($('prj-st')) $('prj-st').value = ''; paintFilters(); }
+    openC[id] = true; paintList();
+    var el = $('p' + id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 2500); }
+  }
   function load() {
     var sb = OM.sb;
     Promise.all([
@@ -101,7 +108,7 @@
       projects = r[0].data || [];
       votes = {}; ((r[1] && r[1].data) || []).forEach(function (v) { (votes[v.project_id] = votes[v.project_id] || []).push(v); });
       comments = {}; ((r[2] && r[2].data) || []).forEach(function (c) { (comments[c.project_id] = comments[c.project_id] || []).push(c); });
-      OM.prjNews().then(function (x) { news = x.ids || {}; OM.prjSeen(); paintList(); OM.prjBadge(); }, function () { paintList(); });
+      OM.prjNews().then(function (x) { news = x.ids || {}; OM.prjSeen(); paintList(); OM.prjBadge(); focusHash(); }, function () { paintList(); });
     }, function () { $('prj-list').innerHTML = '<p class="empty">Les projets ne sont pas disponibles pour le moment.</p>'; });
   }
 
