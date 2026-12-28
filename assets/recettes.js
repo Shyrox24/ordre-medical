@@ -93,7 +93,7 @@
         out.ings.forEach(function (g) { g.H = hm; });
         var low = out.nom.toLowerCase();
         out.nom = scanCap(low);
-        out.cat = /seringue/.test(low) ? 'Seringues' : /vaccin/.test(low) ? 'Vaccins' : /protection/.test(low) ? 'Protections' : /infusion/.test(low) ? 'Infusions' : /rem[èe]de/.test(low) ? 'Remèdes' : /m[ée]dicament/.test(low) ? 'Médicaments' : '';
+        out.cat = /seringue/.test(low) ? 'Seringues' : /vaccin/.test(low) ? 'Vaccins' : /protection/.test(low) ? 'Protections' : /infusion/.test(low) ? 'Infusions' : /m[ée]dicament/.test(low) ? 'Médicaments' : '';
         return out;
       }
       /*SCAN-PARSE-END*/
@@ -304,6 +304,8 @@
     Promise.all([OM.sb.from('recipes').select('*').eq('status', 'approved').order('created_at', { ascending: true }), jget('ingredients.json', {})]).then(function (res) {
       var rows = (res[0] && res[0].data) || [];
       data = rows.map(function (r) { return { nom: r.nom, categorie: r.categorie, effet: r.effet, description: r.description || '', ingredients: r.ingredients || [], auteur: r.author_rp || '', date: fr(r.created_at) }; });
+      var ORDRE = ['Infusions', 'Médicaments', 'Vaccins', 'Seringues', 'Protections'], rg = function (x) { var n = ORDRE.indexOf(x.categorie); return n < 0 ? 99 : n; };
+      data = data.map(function (x, i) { x._i = i; return x; }).sort(function (a, b) { return rg(a) - rg(b) || a._i - b._i; });
       var m = res[1]; Object.keys(m).forEach(function (k) { ICONS[key(k)] = m[k]; });
       render(true);
     });
