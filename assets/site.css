@@ -539,3 +539,7 @@ body[data-page=discussion] .dis-wrap{padding:18px max(16px,calc((100vw - 1240px)
 .prj-ref>summary:focus-visible{outline:2px solid var(--accent,#C0392B);outline-offset:2px}
 .prj-ref .prj{opacity:.88}
 .prj-ref>.prj{margin-top:16px}
+
+/* annuaire : onglets et vue par pôle */
+.atabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.atabs a{padding:8px 16px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;font:600 14px system-ui,sans-serif;background:var(--card)}.atabs a.on{background:var(--hc,#A02D2D);border-color:var(--hc,#A02D2D);color:#fff}
+.ag.ap{align-items:center}.ag.ap .pdot{width:14px;height:14px;border-radius:50%;background:var(--pc,#8A8077);flex:none}
