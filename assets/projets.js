@@ -24,7 +24,7 @@
     if (OM.isAdmin()) return POLES;
     return POLES.filter(function (p) { return (me.poles || []).indexOf(p.n) >= 0 || me.role === 'resp_' + p.k; });
   }
-  function canDecide(p) { return OM.isAdmin() || (p.kind === 'pole' && me.role === 'resp_' + p.pole); }
+  function canDecide(p) { return OM.isAdmin() || (p.kind === 'pole' && me.role === 'resp_' + p.pole && p.user_id !== me.id); }
   function when(s) { try { return new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
   function hm(s) { var t = new Date(s), p = function (n) { return (n < 10 ? '0' : '') + n; }; return t.toLocaleDateString('fr-FR') + ' · ' + p(t.getHours()) + ':' + p(t.getMinutes()); }
   function tag(p) {
